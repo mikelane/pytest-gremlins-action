@@ -16,7 +16,7 @@ fail() {
 
 [[ -f "${REPORT}" ]] || fail "${REPORT} not found, so no mutation score can be computed."
 [[ -s "${REPORT}" ]] || fail "${REPORT} is empty."
-jq -e . "${REPORT}" > /dev/null 2>&1 || fail "${REPORT} is not valid JSON."
+jq . "${REPORT}" > /dev/null 2>&1 || fail "${REPORT} is not valid JSON."
 
 SUMMARY_PROBLEM=$(report_summary_problem "${REPORT}")
 [[ -z "${SUMMARY_PROBLEM}" ]] || fail "${REPORT} has a missing or invalid summary field: ${SUMMARY_PROBLEM}."
@@ -75,6 +75,10 @@ report_no_verdict() {
   exit 1
 }
 
+report_contradictory_status() {
+  fail "${REPORT} is contradictory: evaluation_status '${EVALUATION_STATUS}' claims an evaluation, but no gremlins were eligible (${TOTAL} total, ${PARDONED} pardoned)."
+}
+
 # pytest-gremlins reports its own verdict on the run; older versions do not, so derive it from the counts.
 if report_has_nothing_eligible "${REPORT}"; then
   report_nothing_eligible
@@ -85,7 +89,10 @@ case "${EVALUATION_STATUS}" in
     echo "::error::pytest-gremlins reported evaluation_status 'failed': no gremlin reached a verdict (${ERROR} errored of ${ELIGIBLE} eligible). ${LIKELY_CAUSES}"
     exit 1
     ;;
-  partial | complete) ;;
+  partial | complete)
+    [[ "${ELIGIBLE}" -gt 0 ]] || report_contradictory_status
+    [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict
+    ;;
   "") [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict ;;
   *)
     echo "::error::unknown evaluation_status '${EVALUATION_STATUS}' in ${REPORT}; refusing to score a report this action does not understand. \

@@ -47,6 +47,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
       | report                                                                                                                   | field      |
       | []                                                                                                                       | summary    |
       | {"results": []}                                                                                                          | summary    |
+      | null                                                                                                                     | summary    |
       | {"summary": []}                                                                                                          | summary    |
       | {"summary": {"zapped": 9, "survived": 1, "timeout": 0, "total": 10, "pardoned": 0}}                                      | percentage |
       | {"summary": {"percentage": 90.0, "survived": 1, "timeout": 0, "total": 10, "pardoned": 0}}                               | zapped     |
@@ -187,6 +188,34 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And the error output is 1
     And the output "evaluated" is "true"
     And the ratchet file is raised to 88.0, committed and pushed
+
+    Examples:
+      | status   |
+      | partial  |
+      | complete |
+
+  Scenario Outline: Evaluation status "<status>" with no verdicts fails instead of scoring 100
+    Given a gremlins report with 5 total, 0 zapped, 0 survived, 0 timeout, 0 pardoned and 5 error scoring 100.0
+    And the report summary says evaluation_status is "<status>"
+    When the action parses the report and ratchets
+    Then the parse step fails and the ratchet step never runs
+    And the log has an error naming "no gremlin reached a verdict: 5 errored of 5 eligible"
+    And no step outputs are written
+    And the ratchet file still holds 80
+
+    Examples:
+      | status   |
+      | partial  |
+      | complete |
+
+  Scenario Outline: Evaluation status "<status>" with nothing eligible is a contradictory report
+    Given a gremlins report with 0 total, 0 zapped, 0 survived, 0 timeout, 0 pardoned and 0 error scoring 100.0
+    And the report summary says evaluation_status is "<status>"
+    When the action parses the report and ratchets
+    Then the parse step fails and the ratchet step never runs
+    And the log has an error naming "contradictory"
+    And no step outputs are written
+    And the ratchet file still holds 80
 
     Examples:
       | status   |
