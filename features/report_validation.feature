@@ -100,12 +100,44 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And the error output is 5
     And the ratchet file still holds 80
 
-  Scenario: An evaluation status from pytest-gremlins takes precedence over the counts
+  Scenario: Evaluation status "failed" fails the step even when the counts look fine
     Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
-    And the report summary says evaluation_status is "no_verdict"
+    And the report summary says evaluation_status is "failed"
     When the action parses the report and ratchets
     Then the script exits non-zero
-    And the log has an error naming "evaluation_status"
+    And the log has an error naming "evaluation_status 'failed'"
+    And no score output is written
+    And the ratchet file still holds 80
+
+  Scenario: Evaluation status "no_eligible_gremlins" passes without moving the ratchet
+    Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
+    And the report summary says evaluation_status is "no_eligible_gremlins"
+    When the action parses the report and ratchets
+    Then the script exits zero
+    And the log says "no gremlins were eligible"
+    And no score output is written
+    And the ratchet file still holds 80
+
+  Scenario Outline: Evaluation status "<status>" is scored like any report with verdicts
+    Given a gremlins report with 10 total, 8 zapped, 1 survived, 0 timeout, 0 pardoned and 1 error scoring 88.0
+    And the report summary says evaluation_status is "<status>"
+    When the action parses the report and ratchets
+    Then the script exits zero
+    And the score output is 88.0
+    And the error output is 1
+    And the ratchet file holds 88.0
+
+    Examples:
+      | status   |
+      | partial  |
+      | complete |
+
+  Scenario: An unknown evaluation status fails closed naming the value
+    Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
+    And the report summary says evaluation_status is "mystery"
+    When the action parses the report and ratchets
+    Then the script exits non-zero
+    And the log has an error naming "evaluation_status 'mystery'"
     And the ratchet file still holds 80
 
   Scenario: The PR comment shows the error count and a note when gremlins errored

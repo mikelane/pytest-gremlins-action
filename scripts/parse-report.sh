@@ -56,21 +56,34 @@ write_outputs() {
   } >> "${GITHUB_OUTPUT}"
 }
 
-if [[ "${ELIGIBLE}" -le 0 ]]; then
+report_nothing_eligible() {
   write_outputs "" false
   echo "Mutation score not computed: no gremlins were eligible (${TOTAL} total, ${PARDONED} pardoned). The ratchet is left unchanged."
   exit 0
-fi
+}
 
-if [[ -n "${EVALUATION_STATUS}" && "${EVALUATION_STATUS}" != "complete" ]]; then
-  echo "::error::pytest-gremlins reported evaluation_status '${EVALUATION_STATUS}' (${ERROR} errored of ${ELIGIBLE} eligible); the mutation score is not trustworthy."
-  exit 1
-fi
-
-if [[ "${VERDICTS}" -eq 0 ]]; then
+report_no_verdict() {
   echo "::error::no gremlin reached a verdict: ${ERROR} errored of ${ELIGIBLE} eligible. ${LIKELY_CAUSES}"
   exit 1
-fi
+}
+
+# pytest-gremlins reports its own verdict on the run; older versions do not, so derive it from the counts.
+case "${EVALUATION_STATUS}" in
+  no_eligible_gremlins) report_nothing_eligible ;;
+  failed)
+    echo "::error::pytest-gremlins reported evaluation_status 'failed': no gremlin reached a verdict (${ERROR} errored of ${ELIGIBLE} eligible). ${LIKELY_CAUSES}"
+    exit 1
+    ;;
+  partial | complete) ;;
+  "")
+    [[ "${ELIGIBLE}" -gt 0 ]] || report_nothing_eligible
+    [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict
+    ;;
+  *)
+    echo "::error::unknown evaluation_status '${EVALUATION_STATUS}' in ${REPORT}; refusing to score a report this action does not understand."
+    exit 1
+    ;;
+esac
 
 write_outputs score true
 
