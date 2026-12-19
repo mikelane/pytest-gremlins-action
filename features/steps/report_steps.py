@@ -191,7 +191,7 @@ def step_parse_and_ratchet(context) -> None:
     # action.yml passes the parse outputs straight through; a missing output arrives as ''.
     context.ratchet = _run_script(context, 'ratchet.sh', {
         'INPUT_SCORE': outputs.get('score', ''),
-        'INPUT_EVALUATED': outputs.get('evaluated', ''),
+        'INPUT_SCORED': outputs.get('scored', ''),
         'INPUT_RATCHET_FILE': RATCHET_FILE,
     })
     context.log += _log_of(context.ratchet)

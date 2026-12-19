@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCORE="${INPUT_SCORE}"
 RATCHET_FILE="${INPUT_RATCHET_FILE}"
-EVALUATED="${INPUT_EVALUATED:-true}"
+SCORED="${INPUT_SCORED:-true}"
 
 # Read current threshold (default 0 on first run)
 read_threshold() {
@@ -14,10 +14,10 @@ read_threshold() {
   fi
 }
 
-case "${EVALUATED}" in
+case "${SCORED}" in
   true | false) ;;
   *)
-    echo "::error::INPUT_EVALUATED must be 'true' or 'false', got '${EVALUATED}'"
+    echo "::error::INPUT_SCORED must be 'true' or 'false', got '${SCORED}'"
     exit 1
     ;;
 esac
@@ -31,11 +31,11 @@ if [[ ! "${THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   exit 1
 fi
 
-# A run with no verdicts has no score; it must neither fail nor move the ratchet
-if [[ "${EVALUATED}" = "false" ]]; then
+# A run with no eligible gremlins has no score; it must neither fail nor move the ratchet
+if [[ "${SCORED}" = "false" ]]; then
   echo "passed=true" >> "${GITHUB_OUTPUT}"
   echo "threshold=${THRESHOLD}" >> "${GITHUB_OUTPUT}"
-  echo "No gremlins were evaluated; leaving ${RATCHET_FILE} unchanged"
+  echo "No gremlins were eligible; leaving ${RATCHET_FILE} unchanged"
   exit 0
 fi
 

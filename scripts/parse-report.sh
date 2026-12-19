@@ -60,17 +60,17 @@ write_outputs() {
     echo "total=${TOTAL}"
     echo "pardoned=${PARDONED}"
     echo "error=${ERROR}"
-    echo "evaluated=${2}"
+    echo "scored=${2}"
   } >> "${GITHUB_OUTPUT}"
 }
 
-report_nothing_eligible() {
+pass_without_score() {
   write_outputs "" false
   echo "Mutation score not computed: no gremlins were eligible (${TOTAL} total, ${PARDONED} pardoned). The ratchet is left unchanged."
   exit 0
 }
 
-report_no_verdict() {
+fail_no_verdict() {
   echo "::error::no gremlin reached a verdict: ${ERROR} errored of ${ELIGIBLE} eligible. ${LIKELY_CAUSES}"
   exit 1
 }
@@ -81,7 +81,7 @@ report_contradictory_status() {
 
 # pytest-gremlins reports its own verdict on the run; older versions do not, so derive it from the counts.
 if report_has_nothing_eligible "${REPORT}"; then
-  report_nothing_eligible
+  pass_without_score
 fi
 
 case "${EVALUATION_STATUS}" in
@@ -91,9 +91,9 @@ case "${EVALUATION_STATUS}" in
     ;;
   partial | complete)
     [[ "${ELIGIBLE}" -gt 0 ]] || report_contradictory_status
-    [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict
+    [[ "${VERDICTS}" -gt 0 ]] || fail_no_verdict
     ;;
-  "") [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict ;;
+  "") [[ "${VERDICTS}" -gt 0 ]] || fail_no_verdict ;;
   *)
     echo "::error::unknown evaluation_status '${EVALUATION_STATUS}' in ${REPORT}; refusing to score a report this action does not understand. \
 Upgrade pytest-gremlins-action to a release that supports this pytest-gremlins version, or pin pytest-gremlins to an older release."

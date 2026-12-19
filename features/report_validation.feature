@@ -98,7 +98,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And the log has no error
     And the log says "no gremlins were eligible"
     And no score output is written
-    And the output "evaluated" is "false"
+    And the output "scored" is "false"
     And the output "passed" is "true"
     And the output "threshold" is "80"
     And the ratchet file still holds 80
@@ -110,7 +110,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And the log has no error
     And the log says "no gremlins were eligible"
     And no score output is written
-    And the output "evaluated" is "false"
+    And the output "scored" is "false"
     And the output "pardoned" is "3"
     And the ratchet file still holds 80
 
@@ -120,7 +120,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     When the action parses the report and ratchets
     Then the parse and ratchet steps both pass
     And no score output is written
-    And the output "evaluated" is "false"
+    And the output "scored" is "false"
     And no ratchet file exists
 
   Scenario: A report with verdicts raises the ratchet
@@ -129,7 +129,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     Then the parse and ratchet steps both pass
     And the log has no error
     And the score output is 90.0
-    And the output "evaluated" is "true"
+    And the output "scored" is "true"
     And the output "passed" is "true"
     And the error output is 0
     And the ratchet file is raised to 90.0, committed and pushed
@@ -147,7 +147,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     When the action parses the report and ratchets
     Then the parse and ratchet steps both pass
     And the score output is 80.0
-    And the output "evaluated" is "true"
+    And the output "scored" is "true"
     And the error output is 5
     And the log says "5 errored"
     And the ratchet file still holds 80
@@ -176,7 +176,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     Then the parse and ratchet steps both pass
     And the log says "no gremlins were eligible"
     And no score output is written
-    And the output "evaluated" is "false"
+    And the output "scored" is "false"
     And the ratchet file still holds 80
 
   Scenario Outline: Evaluation status "<status>" is scored like any report with verdicts
@@ -186,7 +186,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     Then the parse and ratchet steps both pass
     And the score output is 88.0
     And the error output is 1
-    And the output "evaluated" is "true"
+    And the output "scored" is "true"
     And the ratchet file is raised to 88.0, committed and pushed
 
     Examples:

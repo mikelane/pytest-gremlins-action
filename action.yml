@@ -115,7 +115,7 @@ runs:
       shell: bash
       env:
         INPUT_SCORE: ${{ steps.parse.outputs.score }}
-        INPUT_EVALUATED: ${{ steps.parse.outputs.evaluated }}
+        INPUT_SCORED: ${{ steps.parse.outputs.scored }}
         INPUT_RATCHET_FILE: ${{ inputs.ratchet-file }}
       run: ${{ github.action_path }}/scripts/ratchet.sh
 
@@ -131,7 +131,7 @@ runs:
 
     - name: Generate badge URL
       id: badge
-      if: steps.parse.outputs.evaluated == 'true'
+      if: steps.parse.outputs.scored == 'true'
       shell: bash
       env:
         INPUT_SCORE: ${{ steps.parse.outputs.score }}
