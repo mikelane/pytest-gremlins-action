@@ -71,7 +71,7 @@ outputs:
     description: 'Mutations that errored and were not evaluated'
     value: ${{ steps.parse.outputs.error }}
   passed:
-    description: 'true if score >= ratcheted threshold'
+    description: 'true if score >= ratcheted threshold, or if no gremlins were eligible (no score)'
     value: ${{ steps.ratchet.outputs.passed }}
   badge-url:
     description: 'Shields.io badge URL for mutation score'

@@ -77,7 +77,7 @@ jobs:
 | `error` | Mutations that errored and were not evaluated |
 | `total` | Total mutations |
 | `pardoned` | Pardoned mutations |
-| `passed` | `'true'` if score >= threshold |
+| `passed` | `'true'` if score >= threshold, or if no gremlins were eligible (no score) |
 | `badge-url` | Shields.io badge URL |
 
 ## Failure modes
@@ -90,7 +90,7 @@ green), and leaves the ratchet file untouched when:
 - The report is not valid JSON, or its `summary` is missing or has a missing or non-numeric field.
 - No gremlin reached a verdict: after subtracting pardoned gremlins, some remain and
   `zapped + survived + timeout` is 0 (`no gremlin reached a verdict: N errored`). When the report carries
-  `summary.evaluation_status` (pytest-gremlins#1194), `failed` fails, `no_eligible_gremlins` passes without a score, `partial` and `complete` are scored (errors show in the PR comment) and any other value fails; older reports are
+  `summary.evaluation_status` (pytest-gremlins#1194), `failed` fails, `no_eligible_gremlins` passes without a score, `partial` and `complete` are scored (errors show in the PR comment) only when at least one gremlin reached a verdict (with none, or with nothing eligible, the report is contradictory and fails), and any other value fails; older reports are
   judged from the counts.
 
 A report with nothing eligible (`total - pardoned` is 0) passes, but it has no score: the `score` output is not set,
