@@ -14,10 +14,27 @@ read_threshold() {
   fi
 }
 
+case "${EVALUATED}" in
+  true | false) ;;
+  *)
+    echo "::error::INPUT_EVALUATED must be 'true' or 'false', got '${EVALUATED}'"
+    exit 1
+    ;;
+esac
+
+# Read in its own statement, not inside echo, so a failing read stops the script under set -e.
+THRESHOLD=$(read_threshold)
+
+# Validate threshold is numeric before it reaches GITHUB_OUTPUT on either path
+if [[ ! "${THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "::error::THRESHOLD must be numeric, got '${THRESHOLD}'"
+  exit 1
+fi
+
 # A run with no verdicts has no score; it must neither fail nor move the ratchet
 if [[ "${EVALUATED}" = "false" ]]; then
   echo "passed=true" >> "${GITHUB_OUTPUT}"
-  echo "threshold=$(read_threshold)" >> "${GITHUB_OUTPUT}"
+  echo "threshold=${THRESHOLD}" >> "${GITHUB_OUTPUT}"
   echo "No gremlins were evaluated; leaving ${RATCHET_FILE} unchanged"
   exit 0
 fi
@@ -25,14 +42,6 @@ fi
 # Validate score is numeric
 if [[ ! "${SCORE}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   echo "::error::SCORE must be numeric, got '${SCORE}'"
-  exit 1
-fi
-
-THRESHOLD=$(read_threshold)
-
-# Validate threshold is numeric
-if [[ ! "${THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-  echo "::error::THRESHOLD must be numeric, got '${THRESHOLD}'"
   exit 1
 fi
 

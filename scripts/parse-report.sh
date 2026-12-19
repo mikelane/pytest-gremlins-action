@@ -14,35 +14,40 @@ fail() {
   exit 1
 }
 
-REQUIRED_NUMERIC_FIELDS='["percentage","zapped","survived","timeout","total","pardoned"]'
-
 [[ -f "${REPORT}" ]] || fail "${REPORT} not found, so no mutation score can be computed."
 [[ -s "${REPORT}" ]] || fail "${REPORT} is empty."
 jq -e . "${REPORT}" > /dev/null 2>&1 || fail "${REPORT} is not valid JSON."
 
-SUMMARY_PROBLEM=$(jq -r --argjson fields "${REQUIRED_NUMERIC_FIELDS}" '
-  if (type != "object") or ((.summary | type) != "object") then "summary"
-  else
-    .summary as $s
-    | ([$fields[] | select(($s[.] | type) != "number")]
-       + (if ($s | has("error")) and ($s.error | type) != "number" then ["error"] else [] end))
-    | first // empty
-  end
-' "${REPORT}")
-[[ -z "${SUMMARY_PROBLEM}" ]] || fail "${REPORT} has a missing or non-numeric summary field: ${SUMMARY_PROBLEM}."
+SUMMARY_PROBLEM=$(report_summary_problem "${REPORT}")
+[[ -z "${SUMMARY_PROBLEM}" ]] || fail "${REPORT} has a missing or invalid summary field: ${SUMMARY_PROBLEM}."
 
-read_summary() { jq -r ".summary.$1" "${REPORT}"; }
+# Every value below is written to GITHUB_OUTPUT or used in bash arithmetic, so each is checked against an
+# anchored pattern even though report_summary_problem already vetted it: a newline here would add an output.
+COUNT_PATTERN='^[0-9]+$'
+SCORE_PATTERN='^[0-9]+(\.[0-9]+)?$' # the same pattern ratchet.sh applies to the score
 
-SCORE=$(read_summary percentage)
-ZAPPED=$(read_summary zapped)
-SURVIVED=$(read_summary survived)
-TIMEOUT=$(read_summary timeout)
-TOTAL=$(read_summary total)
-PARDONED=$(read_summary pardoned)
+require_count() {
+  [[ "$2" =~ ${COUNT_PATTERN} ]] || fail "${REPORT} has a summary ${1} that is not a non-negative integer: '${2//$'\n'/ }'."
+}
+
+ZAPPED=$(report_count "${REPORT}" zapped)
+SURVIVED=$(report_count "${REPORT}" survived)
+TIMEOUT=$(report_count "${REPORT}" timeout)
+TOTAL=$(report_count "${REPORT}" total)
+PARDONED=$(report_count "${REPORT}" pardoned)
+require_count zapped "${ZAPPED}"
+require_count survived "${SURVIVED}"
+require_count timeout "${TIMEOUT}"
+require_count total "${TOTAL}"
+require_count pardoned "${PARDONED}"
 VERDICTS=$((ZAPPED + SURVIVED + TIMEOUT))
 ELIGIBLE=$((TOTAL - PARDONED))
 # Older pytest-gremlins versions have no error field: whatever got no verdict errored.
-ERROR=$(jq -r --argjson derived "$((ELIGIBLE - VERDICTS))" '.summary.error // $derived' "${REPORT}")
+ERROR=$(jq -r --argjson derived "$((ELIGIBLE - VERDICTS))" '(.summary.error // $derived) | floor + 0' "${REPORT}")
+require_count error "${ERROR}"
+
+# Read raw, not through jq arithmetic, so a reported 90.0 stays "90.0" in the output and the ratchet file.
+SCORE=$(jq -r '.summary.percentage' "${REPORT}")
 
 EVALUATION_STATUS=$(jq -r '.summary.evaluation_status // empty' "${REPORT}")
 
@@ -83,11 +88,21 @@ case "${EVALUATION_STATUS}" in
   partial | complete) ;;
   "") [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict ;;
   *)
-    echo "::error::unknown evaluation_status '${EVALUATION_STATUS}' in ${REPORT}; refusing to score a report this action does not understand."
+    echo "::error::unknown evaluation_status '${EVALUATION_STATUS}' in ${REPORT}; refusing to score a report this action does not understand. \
+Upgrade pytest-gremlins-action to a release that supports this pytest-gremlins version, or pin pytest-gremlins to an older release."
     exit 1
     ;;
 esac
 
+[[ "${SCORE}" =~ ${SCORE_PATTERN} ]] ||
+  fail "${REPORT} has a summary percentage the ratchet cannot compare: '${SCORE//$'\n'/ }' (write it as plain decimal digits)."
+
 write_outputs score true
 
+if [[ "${ERROR}" -gt 0 ]]; then
+  echo "::warning::${ERROR} of ${ELIGIBLE} eligible gremlins errored and were left out of the score. \
+Check the pytest-gremlins output above for the errors."
+fi
+
+echo "Evaluation status: ${EVALUATION_STATUS:-not reported (derived from the counts)}"
 echo "Mutation score: ${SCORE}% (${ZAPPED} zapped, ${SURVIVED} survived, ${TIMEOUT} timeout, ${ERROR} errored, ${PARDONED} pardoned out of ${TOTAL} total)"

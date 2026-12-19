@@ -43,22 +43,37 @@ if [[ ! -f "${REPORT}" ]]; then
   exit 0
 fi
 
-SCORE=$(jq -r '.summary.percentage' "${REPORT}")
-ZAPPED=$(jq -r '.summary.zapped' "${REPORT}")
-SURVIVED=$(jq -r '.summary.survived' "${REPORT}")
-TIMEOUT=$(jq -r '.summary.timeout' "${REPORT}")
-PARDONED=$(jq -r '.summary.pardoned' "${REPORT}")
-TOTAL=$(jq -r '.summary.total' "${REPORT}")
-ERROR=$(jq -r '.summary.error // ((.summary.total - .summary.pardoned) - (.summary.zapped + .summary.survived + .summary.timeout))' "${REPORT}")
+# The counts below reach bash arithmetic ([[ -gt ]] evaluates a string such as "PATH[$(cmd)]" as code), so a
+# report that fails validation gets no comment; the parse step names the problem and fails the run.
+SUMMARY_PROBLEM=$(report_summary_problem "${REPORT}")
+if [[ -n "${SUMMARY_PROBLEM}" ]]; then
+  echo "::warning::${REPORT} has a missing or invalid summary field: ${SUMMARY_PROBLEM}; not posting a PR comment (the parse step reports the failure)."
+  exit 0
+fi
 
-# Build surviving mutations table (top 20)
+SCORE=$(jq -r '.summary.percentage' "${REPORT}")
+ZAPPED=$(report_count "${REPORT}" zapped)
+SURVIVED=$(report_count "${REPORT}" survived)
+TIMEOUT=$(report_count "${REPORT}" timeout)
+PARDONED=$(report_count "${REPORT}" pardoned)
+TOTAL=$(report_count "${REPORT}" total)
+ERROR=$(jq -r '
+  .summary | (.error // ((.total - .pardoned) - (.zapped + .survived + .timeout))) | floor + 0
+' "${REPORT}")
+
+# Build surviving mutations table (top 20), tolerating a missing or malformed results array. Report text is
+# made safe for one table cell: a newline would end the row, a | would split the cell, a backtick would end the
+# code span and raw HTML (</details>) would break the layout. [39] | implode is a single quote.
 SURVIVORS=$(jq -r '
-  [.results[] | select(.status == "survived")] | .[0:20] |
-  map("| `\(.file_path)` | \(.line_number) | \(.operator) | \(.description) |") |
+  def one_line: tostring | gsub("[\r\n]+"; " ") | gsub("\\|"; "\\|");
+  def cell: one_line | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+  def code: one_line | gsub("`"; [39] | implode);
+  [.results | arrays | .[] | objects | select(.status == "survived")] | .[0:20] |
+  map("| `\(.file_path | code)` | \(.line_number | cell) | \(.operator | cell) | \(.description | cell) |") |
   join("\n")
 ' "${REPORT}")
 
-SURVIVED_COUNT=$(jq -r '[.results[] | select(.status == "survived")] | length' "${REPORT}")
+SURVIVED_COUNT=$(jq -r '[.results | arrays | .[] | objects | select(.status == "survived")] | length' "${REPORT}")
 
 if report_has_nothing_eligible "${REPORT}"; then
   HEADLINE="No score was computed because no gremlins were eligible."
