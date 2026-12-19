@@ -40,13 +40,14 @@ report_count() {
   jq -r ".summary.$2 | floor + 0" "$1"
 }
 
-# Succeeds when the report has no gremlins to score. pytest-gremlins' evaluation_status wins when present;
-# older reports are judged from the counts.
+# Succeeds when the counts say nothing is eligible (total - pardoned is 0, as pytest-gremlins defines
+# no_eligible_gremlins) and the evaluation_status, when present, agrees. A status that disagrees with the
+# counts is never trusted to skip scoring; parse-report.sh fails on it.
 report_has_nothing_eligible() {
   local report="$1"
   jq -e '
     .summary as $s
-    | if ($s.evaluation_status // "") == "" then ($s.total - $s.pardoned) <= 0
-      else $s.evaluation_status == "no_eligible_gremlins" end
+    | ($s.total - $s.pardoned) <= 0
+      and (($s.evaluation_status // "") | . == "" or . == "no_eligible_gremlins")
   ' "${report}" > /dev/null
 }

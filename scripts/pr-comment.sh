@@ -99,7 +99,7 @@ ${HEADLINE}
 if [[ "${ERROR}" -gt 0 ]]; then
   BODY="${BODY}
 
-> **Note:** ${ERROR} gremlins errored and were not evaluated, so they are not part of the score."
+> **Note:** ${ERROR} gremlins errored and produced no verdict, so they count against the score as not zapped."
 fi
 
 if [[ "${SURVIVED_COUNT}" -gt 0 ]]; then

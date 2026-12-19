@@ -97,8 +97,8 @@ A report with nothing eligible (`total - pardoned` is 0) passes, but it has no s
 the ratchet file is not touched and no badge is generated. The ratchet only rises on a run whose report exists and has
 at least one verdict.
 
-The PR comment lists the number of errored gremlins and adds a note when it is above 0. Errored gremlins are not part
-of the score.
+The PR comment lists the number of errored gremlins and adds a note when it is above 0. Errored gremlins produced no
+verdict and count against the score as not zapped.
 
 ## Badge
 

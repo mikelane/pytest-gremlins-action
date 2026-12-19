@@ -79,6 +79,10 @@ report_contradictory_status() {
   fail "${REPORT} is contradictory: evaluation_status '${EVALUATION_STATUS}' claims an evaluation, but no gremlins were eligible (${TOTAL} total, ${PARDONED} pardoned)."
 }
 
+report_contradictory_no_eligible_status() {
+  fail "${REPORT} is contradictory: evaluation_status 'no_eligible_gremlins' claims nothing was eligible, but ${ELIGIBLE} of ${TOTAL} gremlins were eligible (${PARDONED} pardoned)."
+}
+
 # pytest-gremlins reports its own verdict on the run; older versions do not, so derive it from the counts.
 if report_has_nothing_eligible "${REPORT}"; then
   pass_without_score
@@ -89,6 +93,7 @@ case "${EVALUATION_STATUS}" in
     echo "::error::pytest-gremlins reported evaluation_status 'failed': no gremlin reached a verdict (${ERROR} errored of ${ELIGIBLE} eligible). ${LIKELY_CAUSES}"
     exit 1
     ;;
+  no_eligible_gremlins) report_contradictory_no_eligible_status ;;
   partial | complete)
     [[ "${ELIGIBLE}" -gt 0 ]] || report_contradictory_status
     [[ "${VERDICTS}" -gt 0 ]] || fail_no_verdict
@@ -107,7 +112,7 @@ esac
 write_outputs score true
 
 if [[ "${ERROR}" -gt 0 ]]; then
-  echo "::warning::${ERROR} of ${ELIGIBLE} eligible gremlins errored and were left out of the score. \
+  echo "::warning::${ERROR} of ${ELIGIBLE} eligible gremlins errored and produced no verdict. They count against the score as not zapped. \
 Check the pytest-gremlins output above for the errors."
 fi
 

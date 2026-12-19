@@ -169,8 +169,25 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And no step outputs are written
     And the ratchet file still holds 80
 
-  Scenario: Evaluation status "no_eligible_gremlins" passes without moving the ratchet
+  Scenario: Evaluation status "no_eligible_gremlins" with eligible gremlins is a contradictory report
     Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
+    And the report summary says evaluation_status is "no_eligible_gremlins"
+    When the action parses the report and ratchets
+    Then the parse step fails and the ratchet step never runs
+    And the log has an error naming "contradictory"
+    And no step outputs are written
+    And the ratchet file still holds 80
+
+  Scenario: Evaluation status "no_eligible_gremlins" with eligible gremlins and no verdicts is a contradictory report
+    Given a gremlins report with 10 total, 0 zapped, 10 survived, 0 timeout, 0 pardoned and 0 error scoring 0.0
+    And the report summary says evaluation_status is "no_eligible_gremlins"
+    When the action parses the report and ratchets
+    Then the parse step fails and the ratchet step never runs
+    And the log has an error naming "contradictory"
+    And the ratchet file still holds 80
+
+  Scenario: Evaluation status "no_eligible_gremlins" passes without moving the ratchet when everything is pardoned
+    Given a gremlins report with 10 total, 0 zapped, 0 survived, 0 timeout, 10 pardoned and 0 error scoring 100.0
     And the report summary says evaluation_status is "no_eligible_gremlins"
     When the action parses the report and ratchets
     Then the parse and ratchet steps both pass
@@ -178,6 +195,14 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And no score output is written
     And the output "scored" is "false"
     And the ratchet file still holds 80
+
+  Scenario: Errored gremlins are not described as left out of a score that counts them
+    Given a gremlins report with 2 total, 1 zapped, 0 survived, 0 timeout, 0 pardoned and 1 error scoring 50.0
+    And the report summary says evaluation_status is "partial"
+    When the action parses the report and ratchets
+    Then the score output is 50.0
+    And the log says "count against the score"
+    And the log does not say "left out of the score"
 
   Scenario Outline: Evaluation status "<status>" is scored like any report with verdicts
     Given a gremlins report with 10 total, 8 zapped, 1 survived, 0 timeout, 0 pardoned and 1 error scoring 88.0
@@ -243,13 +268,21 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     Given a gremlins report with 10 total, 4 zapped, 1 survived, 0 timeout, 0 pardoned and 5 error scoring 80.0
     When the PR comment is built
     Then the comment has a table row "| Errored | 5 |"
-    And the comment says "5 gremlins errored and were not evaluated"
+    And the comment says "5 gremlins errored and produced no verdict"
 
   Scenario: The PR comment derives the error count when the report has no error field
     Given a gremlins report with 10 total, 4 zapped, 1 survived, 0 timeout, 0 pardoned and no error field scoring 80.0
     When the PR comment is built
     Then the comment has a table row "| Errored | 5 |"
-    And the comment says "5 gremlins errored and were not evaluated"
+    And the comment says "5 gremlins errored and produced no verdict"
+
+  Scenario: The PR comment does not claim errored gremlins are not part of a score that counts them
+    Given a gremlins report with 2 total, 1 zapped, 0 survived, 0 timeout, 0 pardoned and 1 error scoring 50.0
+    And the report summary says evaluation_status is "partial"
+    When the PR comment is built
+    Then the comment says "**Score: 50.0%**"
+    And the comment says "count against the score"
+    And the comment does not say "not part of the score"
 
   Scenario: The PR comment has no error note when nothing errored
     Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
@@ -266,7 +299,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And the comment has a table row "| Pardoned | 3 |"
 
   Scenario: The PR comment honors a no_eligible_gremlins evaluation status
-    Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
+    Given a gremlins report with 10 total, 0 zapped, 0 survived, 0 timeout, 10 pardoned and 0 error scoring 100.0
     And the report summary says evaluation_status is "no_eligible_gremlins"
     When the PR comment is built
     Then the comment says "No score was computed because no gremlins were eligible"

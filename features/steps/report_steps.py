@@ -264,6 +264,11 @@ def step_log_says(context, text) -> None:
     assert text in context.log, context.log
 
 
+@then('the log does not say "{text}"')
+def step_log_does_not_say(context, text) -> None:
+    assert text not in context.log, context.log
+
+
 # ---------------------------------------------------------------------------
 # Then: GITHUB_OUTPUT
 # ---------------------------------------------------------------------------
