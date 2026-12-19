@@ -2,6 +2,9 @@
 set -euo pipefail
 
 REPORT="coverage/gremlins/gremlins.json"
+
+# shellcheck source=scripts/report-eligibility.sh
+source "$(dirname "${BASH_SOURCE[0]}")/report-eligibility.sh"
 MARKER="<!-- pytest-gremlins-action -->"
 THRESHOLD="${INPUT_THRESHOLD}"
 PR_NUMBER="${GITHUB_PR_NUMBER}"
@@ -57,11 +60,17 @@ SURVIVORS=$(jq -r '
 
 SURVIVED_COUNT=$(jq -r '[.results[] | select(.status == "survived")] | length' "${REPORT}")
 
+if report_has_nothing_eligible "${REPORT}"; then
+  HEADLINE="No score was computed because no gremlins were eligible."
+else
+  HEADLINE="**Score: ${SCORE}%** (threshold: ${THRESHOLD}%)"
+fi
+
 # Build comment body
 BODY="${MARKER}
 ## Mutation Testing Report
 
-**Score: ${SCORE}%** (threshold: ${THRESHOLD}%)
+${HEADLINE}
 
 | Metric | Count |
 |--------|-------|

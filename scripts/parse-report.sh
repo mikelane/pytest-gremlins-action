@@ -3,6 +3,9 @@ set -euo pipefail
 
 REPORT="coverage/gremlins/gremlins.json"
 
+# shellcheck source=scripts/report-eligibility.sh
+source "$(dirname "${BASH_SOURCE[0]}")/report-eligibility.sh"
+
 LIKELY_CAUSES="Likely causes: pytest-gremlins < 1.5.1 (no JSON report), --gremlin-report was not passed with the json format, \
 pytest-gremlins crashed before writing the report, or the baseline test run was not green."
 
@@ -68,17 +71,17 @@ report_no_verdict() {
 }
 
 # pytest-gremlins reports its own verdict on the run; older versions do not, so derive it from the counts.
+if report_has_nothing_eligible "${REPORT}"; then
+  report_nothing_eligible
+fi
+
 case "${EVALUATION_STATUS}" in
-  no_eligible_gremlins) report_nothing_eligible ;;
   failed)
     echo "::error::pytest-gremlins reported evaluation_status 'failed': no gremlin reached a verdict (${ERROR} errored of ${ELIGIBLE} eligible). ${LIKELY_CAUSES}"
     exit 1
     ;;
   partial | complete) ;;
-  "")
-    [[ "${ELIGIBLE}" -gt 0 ]] || report_nothing_eligible
-    [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict
-    ;;
+  "") [[ "${VERDICTS}" -gt 0 ]] || report_no_verdict ;;
   *)
     echo "::error::unknown evaluation_status '${EVALUATION_STATUS}' in ${REPORT}; refusing to score a report this action does not understand."
     exit 1

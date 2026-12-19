@@ -151,3 +151,18 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     When the PR comment is built
     Then the comment has a table row "| Errored | 0 |"
     And the comment does not say "errored"
+
+  Scenario: The PR comment says no score was computed when nothing was eligible
+    Given a gremlins report with 3 total, 0 zapped, 0 survived, 0 timeout, 3 pardoned and 0 error
+    When the PR comment is built
+    Then the comment says "No score was computed because no gremlins were eligible"
+    And the comment does not say "Score:"
+    And the comment does not say "threshold"
+    And the comment has a table row "| Pardoned | 3 |"
+
+  Scenario: The PR comment honors a no_eligible_gremlins evaluation status
+    Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
+    And the report summary says evaluation_status is "no_eligible_gremlins"
+    When the PR comment is built
+    Then the comment says "No score was computed because no gremlins were eligible"
+    And the comment does not say "Score:"
