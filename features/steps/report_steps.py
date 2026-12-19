@@ -111,6 +111,12 @@ def step_repo_without_ratchet(context) -> None:
     assert not (context.workdir / RATCHET_FILE).exists()
 
 
+@given('the clone is on a detached HEAD')
+def step_detached_head(context) -> None:
+    _git(context.workdir, 'checkout', '--detach')
+    assert subprocess.run(['git', 'symbolic-ref', '-q', 'HEAD'], cwd=context.workdir).returncode != 0
+
+
 @given('no gremlins report exists')
 def step_no_report(context) -> None:
     assert not context.report.exists()

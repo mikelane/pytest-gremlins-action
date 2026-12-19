@@ -134,6 +134,18 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     And the error output is 0
     And the ratchet file is raised to 90.0, committed and pushed
 
+  Scenario: A raised score on a detached HEAD passes without touching git
+    Given the clone is on a detached HEAD
+    And a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
+    When the action parses the report and ratchets
+    Then the parse and ratchet steps both pass
+    And the log has no error
+    And the log says "::notice::"
+    And the log says "detached"
+    And the output "passed" is "true"
+    And the output "threshold" is "80"
+    And the ratchet file still holds 80
+
   Scenario: A report with verdicts below the ratchet fails without lowering it
     Given a gremlins report with 10 total, 7 zapped, 3 survived, 0 timeout, 0 pardoned and 0 error scoring 70.0
     When the action parses the report and ratchets

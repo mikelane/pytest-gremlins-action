@@ -61,6 +61,12 @@ fi
 IMPROVED=$(awk -v score="${SCORE}" -v threshold="${THRESHOLD}" 'BEGIN { print (score > threshold) ? "true" : "false" }')
 
 if [[ "${IMPROVED}" = "true" ]]; then
+  # A pull_request checkout is a detached HEAD, where there is no branch to commit to or push.
+  if ! git symbolic-ref -q HEAD > /dev/null; then
+    echo "::notice::Score improved from ${THRESHOLD}% to ${SCORE}%, but the ratchet only moves on a branch push (for example the default branch), so ${RATCHET_FILE} was not updated on this detached checkout"
+    exit 0
+  fi
+
   echo "${SCORE}" > "${RATCHET_FILE}"
   echo "Score improved from ${THRESHOLD}% to ${SCORE}% — updating ${RATCHET_FILE}"
 
