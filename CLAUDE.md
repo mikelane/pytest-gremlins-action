@@ -17,19 +17,20 @@ GitHub Actions composite action that wraps [pytest-gremlins](https://github.com/
 
 ## How the Action Works
 
-1. Restore `.gremlin-cache.db` via `actions/cache` (if `cache: 'true'`)
-2. `pip install pytest-gremlins`
+1. Restore `.gremlins_cache/` via `actions/cache/restore@v4` (if `cache: 'true'`)
+2. `pip install "pytest-gremlins>=1.5.1,<2"` (skipped when `skip-install: 'true'`)
 3. Run `pytest --gremlins --gremlin-report=json` with flags built from inputs
 4. Parse `gremlin-report.json` with `jq` → set GitHub outputs
 5. Ratchet: compare score against `.gremlins-score`, fail if decreased, auto-commit if improved
 6. Post/update PR comment with mutation report (deduplicated via HTML marker)
 7. Generate shields.io badge URL
+8. Save `.gremlins_cache/` via `actions/cache/save@v4` (if `cache: 'true'`, `if: always()`), so the cache is kept even when the score gate fails. The save reuses the restore step's `cache-primary-key` output.
 
 ## pytest-gremlins Key Facts
 
 - `--gremlins` activates mutation testing (without it, pytest runs normally)
 - Parallelism: `--gremlin-parallel` / `--gremlin-workers=N` — uses ProcessPoolExecutor, NOT xdist
-- Cache: `--gremlin-cache` — SQLite at `.gremlin-cache.db`, keyed by content hash
+- Cache: `--gremlin-cache` — SQLite at `.gremlins_cache/results.db` (inside the `.gremlins_cache/` directory), keyed by content hash
 - Score = (zapped + timeout) / (total - pardoned) * 100
 - JSON report: `--gremlin-report=json` writes to `coverage/gremlins/gremlins.json` (requires >= 1.6.0)
 - JSON report schema: `summary.{percentage, zapped, survived, timeout, total, pardoned}`
@@ -44,4 +45,4 @@ GitHub Actions composite action that wraps [pytest-gremlins](https://github.com/
 
 ## Architecture
 
-Composite action (not Docker, not JavaScript). External bash scripts in `scripts/` for testability and maintainability. PR comments via GitHub REST API with `curl`. Cache via `actions/cache@v4`. Ratchet auto-commits via `GITHUB_TOKEN`.
+Composite action (not Docker, not JavaScript). External bash scripts in `scripts/` for testability and maintainability. PR comments via GitHub REST API with `curl`. Cache via split `actions/cache/restore@v4` (early) and `actions/cache/save@v4` (last, `if: always()`). Ratchet auto-commits via `GITHUB_TOKEN`.
