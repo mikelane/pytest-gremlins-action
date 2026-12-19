@@ -82,17 +82,18 @@ runs:
   steps:
     - name: Restore gremlins cache
       if: inputs.cache == 'true'
-      uses: actions/cache@v4
+      id: cache-restore
+      uses: actions/cache/restore@v4
       with:
-        path: .gremlin-cache.db
-        key: gremlins-${{ hashFiles('src/**/*.py', 'tests/**/*.py') }}
+        path: .gremlins_cache/
+        key: gremlins-${{ hashFiles('src/**/*.py', 'tests/**/*.py', 'pyproject.toml') }}
         restore-keys: |
           gremlins-
 
     - name: Install pytest-gremlins
       if: inputs.skip-install != 'true'
       shell: bash
-      run: pip install "pytest-gremlins>=1.5.1"
+      run: pip install "pytest-gremlins>=1.5.1,<2"
 
     - name: Run mutation testing
       shell: bash
@@ -136,3 +137,10 @@ runs:
       env:
         INPUT_SCORE: ${{ steps.parse.outputs.score }}
       run: ${{ github.action_path }}/scripts/badge.sh
+
+    - name: Save gremlins cache
+      if: always() && inputs.cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: .gremlins_cache/
+        key: ${{ steps.cache-restore.outputs.cache-primary-key }}

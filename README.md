@@ -66,6 +66,16 @@ jobs:
 | `ratchet-file` | `'.gremlins-score'` | Score threshold file |
 | `pr-comment` | `'true'` | Post PR comment |
 
+## Caching
+
+With `cache: 'true'` (the default) the action restores `.gremlins_cache/` before the run and saves it after,
+even when the score check fails. The key hashes your source files, test files and `pyproject.toml`, and a
+changed file still starts from the closest earlier cache.
+
+Releases before v1.2.1 cached `.gremlin-cache.db`, a file pytest-gremlins never writes, so the cache was never
+warmed and every run started cold. The first run after upgrading rebuilds the cache once. The action also now
+installs `pytest-gremlins>=1.5.1,<2`, so a future 2.0 release cannot reach `@v1` users unannounced.
+
 ## Outputs
 
 | Output | Description |
