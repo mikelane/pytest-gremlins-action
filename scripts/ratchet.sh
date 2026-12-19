@@ -3,23 +3,45 @@ set -euo pipefail
 
 SCORE="${INPUT_SCORE}"
 RATCHET_FILE="${INPUT_RATCHET_FILE}"
+SCORED="${INPUT_SCORED:-true}"
+
+# Read current threshold (default 0 on first run)
+read_threshold() {
+  if [[ -f "${RATCHET_FILE}" ]]; then
+    tr -d '[:space:]' < "${RATCHET_FILE}"
+  else
+    echo "0"
+  fi
+}
+
+case "${SCORED}" in
+  true | false) ;;
+  *)
+    echo "::error::INPUT_SCORED must be 'true' or 'false', got '${SCORED}'"
+    exit 1
+    ;;
+esac
+
+# Read in its own statement, not inside echo, so a failing read stops the script under set -e.
+THRESHOLD=$(read_threshold)
+
+# Validate threshold is numeric before it reaches GITHUB_OUTPUT on either path
+if [[ ! "${THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "::error::THRESHOLD must be numeric, got '${THRESHOLD}'"
+  exit 1
+fi
+
+# A run with no eligible gremlins has no score; it must neither fail nor move the ratchet
+if [[ "${SCORED}" = "false" ]]; then
+  echo "passed=true" >> "${GITHUB_OUTPUT}"
+  echo "threshold=${THRESHOLD}" >> "${GITHUB_OUTPUT}"
+  echo "No gremlins were eligible; leaving ${RATCHET_FILE} unchanged"
+  exit 0
+fi
 
 # Validate score is numeric
 if [[ ! "${SCORE}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   echo "::error::SCORE must be numeric, got '${SCORE}'"
-  exit 1
-fi
-
-# Read current threshold (default 0 on first run)
-if [[ -f "${RATCHET_FILE}" ]]; then
-  THRESHOLD=$(tr -d '[:space:]' < "${RATCHET_FILE}")
-else
-  THRESHOLD="0"
-fi
-
-# Validate threshold is numeric
-if [[ ! "${THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-  echo "::error::THRESHOLD must be numeric, got '${THRESHOLD}'"
   exit 1
 fi
 
@@ -39,6 +61,12 @@ fi
 IMPROVED=$(awk -v score="${SCORE}" -v threshold="${THRESHOLD}" 'BEGIN { print (score > threshold) ? "true" : "false" }')
 
 if [[ "${IMPROVED}" = "true" ]]; then
+  # A pull_request checkout is a detached HEAD, where there is no branch to commit to or push.
+  if ! git symbolic-ref -q HEAD > /dev/null; then
+    echo "::notice::Score improved from ${THRESHOLD}% to ${SCORE}%, but the ratchet only moves on a branch push (for example the default branch), so ${RATCHET_FILE} was not updated on this detached checkout"
+    exit 0
+  fi
+
   echo "${SCORE}" > "${RATCHET_FILE}"
   echo "Score improved from ${THRESHOLD}% to ${SCORE}% — updating ${RATCHET_FILE}"
 

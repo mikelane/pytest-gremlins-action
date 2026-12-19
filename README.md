@@ -74,10 +74,36 @@ jobs:
 | `zapped` | Killed mutations |
 | `survived` | Surviving mutations |
 | `timeout` | Timed-out mutations |
+| `error` | Mutations that errored and were not evaluated |
 | `total` | Total mutations |
 | `pardoned` | Pardoned mutations |
-| `passed` | `'true'` if score >= threshold |
+| `passed` | `'true'` if score >= threshold, or if no gremlins were eligible (no score) |
 | `badge-url` | Shields.io badge URL |
+
+## Failure modes
+
+The action never reports a score it could not compute. A run fails, with an `::error::` that names the likely
+causes (pytest-gremlins older than 1.5.1, `--gremlin-report` without `json`, a crash, or a baseline that was not
+green), and leaves the ratchet file untouched when:
+
+- `coverage/gremlins/gremlins.json` is missing or empty.
+- The report is not valid JSON, or its `summary` is missing or has a missing or non-numeric field.
+- No gremlin reached a verdict: after subtracting pardoned gremlins, some remain and
+  `zapped + survived + timeout` is 0 (`no gremlin reached a verdict: N errored`).
+- The report's `summary.evaluation_status` (pytest-gremlins#1194) is `failed`, is a value this action does not know,
+  or contradicts the counts. `no_eligible_gremlins` passes without a score only when `total - pardoned` is 0.
+  `partial` and `complete` are scored only when at least one gremlin is eligible and at least one reached a verdict.
+  Reports without the field are judged from the counts.
+
+A report with nothing eligible (`total - pardoned` is 0) passes, but it has no score: the `score` output is not set,
+the ratchet file is not touched and no badge is generated. The ratchet only rises on a run whose report exists and has
+at least one verdict.
+
+The ratchet only moves on a branch push. On a detached checkout, such as a `pull_request` run, a higher score passes
+with a `::notice::` and `.gremlins-score` is neither written, committed nor pushed.
+
+The PR comment lists the number of errored gremlins and adds a note when it is above 0. Errored gremlins produced no
+verdict and count against the score as not zapped.
 
 ## Badge
 

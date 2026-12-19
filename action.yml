@@ -67,8 +67,11 @@ outputs:
   pardoned:
     description: 'Mutations intentionally suppressed'
     value: ${{ steps.parse.outputs.pardoned }}
+  error:
+    description: 'Mutations that errored and were not evaluated'
+    value: ${{ steps.parse.outputs.error }}
   passed:
-    description: 'true if score >= ratcheted threshold'
+    description: 'true if score >= ratcheted threshold, or if no gremlins were eligible (no score)'
     value: ${{ steps.ratchet.outputs.passed }}
   badge-url:
     description: 'Shields.io badge URL for mutation score'
@@ -112,6 +115,7 @@ runs:
       shell: bash
       env:
         INPUT_SCORE: ${{ steps.parse.outputs.score }}
+        INPUT_SCORED: ${{ steps.parse.outputs.scored }}
         INPUT_RATCHET_FILE: ${{ inputs.ratchet-file }}
       run: ${{ github.action_path }}/scripts/ratchet.sh
 
@@ -127,6 +131,7 @@ runs:
 
     - name: Generate badge URL
       id: badge
+      if: steps.parse.outputs.scored == 'true'
       shell: bash
       env:
         INPUT_SCORE: ${{ steps.parse.outputs.score }}
