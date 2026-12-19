@@ -310,3 +310,10 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     When the PR comment is built
     Then no PR comment is posted
     And the log says "not found; not posting a PR comment"
+
+  Scenario: The README does not promise that every no_eligible_gremlins report passes
+    Given a gremlins report with 10 total, 9 zapped, 1 survived, 0 timeout, 0 pardoned and 0 error scoring 90.0
+    And the report summary says evaluation_status is "no_eligible_gremlins"
+    When the action parses the report and ratchets
+    Then the parse step fails and the ratchet step never runs
+    And the README does not say "`failed` fails, `no_eligible_gremlins` passes without a score,"

@@ -359,3 +359,9 @@ def step_comment_says(context, text) -> None:
 @then('the comment does not say "{text}"')
 def step_comment_lacks(context, text) -> None:
     assert text not in _posted_comment(context), context.comment
+
+
+@then('the README does not say "{text}"')
+def step_readme_does_not_say(context, text) -> None:
+    readme = ' '.join((REPO_ROOT / 'README.md').read_text().split())
+    assert text not in readme, f'README.md still says: {text}'

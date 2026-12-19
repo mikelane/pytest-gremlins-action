@@ -89,9 +89,11 @@ green), and leaves the ratchet file untouched when:
 - `coverage/gremlins/gremlins.json` is missing or empty.
 - The report is not valid JSON, or its `summary` is missing or has a missing or non-numeric field.
 - No gremlin reached a verdict: after subtracting pardoned gremlins, some remain and
-  `zapped + survived + timeout` is 0 (`no gremlin reached a verdict: N errored`). When the report carries
-  `summary.evaluation_status` (pytest-gremlins#1194), `failed` fails, `no_eligible_gremlins` passes without a score, `partial` and `complete` are scored (errors show in the PR comment) only when at least one gremlin reached a verdict (with none, or with nothing eligible, the report is contradictory and fails), and any other value fails; older reports are
-  judged from the counts.
+  `zapped + survived + timeout` is 0 (`no gremlin reached a verdict: N errored`).
+- The report's `summary.evaluation_status` (pytest-gremlins#1194) is `failed`, is a value this action does not know,
+  or contradicts the counts. `no_eligible_gremlins` passes without a score only when `total - pardoned` is 0.
+  `partial` and `complete` are scored only when at least one gremlin is eligible and at least one reached a verdict.
+  Reports without the field are judged from the counts.
 
 A report with nothing eligible (`total - pardoned` is 0) passes, but it has no score: the `score` output is not set,
 the ratchet file is not touched and no badge is generated. The ratchet only rises on a run whose report exists and has
