@@ -3,6 +3,24 @@ set -euo pipefail
 
 SCORE="${INPUT_SCORE}"
 RATCHET_FILE="${INPUT_RATCHET_FILE}"
+EVALUATED="${INPUT_EVALUATED:-true}"
+
+# Read current threshold (default 0 on first run)
+read_threshold() {
+  if [[ -f "${RATCHET_FILE}" ]]; then
+    tr -d '[:space:]' < "${RATCHET_FILE}"
+  else
+    echo "0"
+  fi
+}
+
+# A run with no verdicts has no score; it must neither fail nor move the ratchet
+if [[ "${EVALUATED}" = "false" ]]; then
+  echo "passed=true" >> "${GITHUB_OUTPUT}"
+  echo "threshold=$(read_threshold)" >> "${GITHUB_OUTPUT}"
+  echo "No gremlins were evaluated; leaving ${RATCHET_FILE} unchanged"
+  exit 0
+fi
 
 # Validate score is numeric
 if [[ ! "${SCORE}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
@@ -10,12 +28,7 @@ if [[ ! "${SCORE}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   exit 1
 fi
 
-# Read current threshold (default 0 on first run)
-if [[ -f "${RATCHET_FILE}" ]]; then
-  THRESHOLD=$(tr -d '[:space:]' < "${RATCHET_FILE}")
-else
-  THRESHOLD="0"
-fi
+THRESHOLD=$(read_threshold)
 
 # Validate threshold is numeric
 if [[ ! "${THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then

@@ -3,37 +3,75 @@ set -euo pipefail
 
 REPORT="coverage/gremlins/gremlins.json"
 
-if [[ ! -f "${REPORT}" ]]; then
-  echo "::warning::${REPORT} not found — assuming no mutations were generated."
-  echo "If this is unexpected, verify pytest-gremlins >= 1.5.1 is installed and --gremlin-report=json was passed."
+LIKELY_CAUSES="Likely causes: pytest-gremlins < 1.5.1 (no JSON report), --gremlin-report was not passed with the json format, \
+pytest-gremlins crashed before writing the report, or the baseline test run was not green."
+
+fail() {
+  echo "::error::$1 ${LIKELY_CAUSES}"
+  exit 1
+}
+
+REQUIRED_NUMERIC_FIELDS='["percentage","zapped","survived","timeout","total","pardoned"]'
+
+[[ -f "${REPORT}" ]] || fail "${REPORT} not found, so no mutation score can be computed."
+[[ -s "${REPORT}" ]] || fail "${REPORT} is empty."
+jq -e . "${REPORT}" > /dev/null 2>&1 || fail "${REPORT} is not valid JSON."
+
+SUMMARY_PROBLEM=$(jq -r --argjson fields "${REQUIRED_NUMERIC_FIELDS}" '
+  if (type != "object") or ((.summary | type) != "object") then "summary"
+  else
+    .summary as $s
+    | ([$fields[] | select(($s[.] | type) != "number")]
+       + (if ($s | has("error")) and ($s.error | type) != "number" then ["error"] else [] end))
+    | first // empty
+  end
+' "${REPORT}")
+[[ -z "${SUMMARY_PROBLEM}" ]] || fail "${REPORT} has a missing or non-numeric summary field: ${SUMMARY_PROBLEM}."
+
+read_summary() { jq -r ".summary.$1" "${REPORT}"; }
+
+SCORE=$(read_summary percentage)
+ZAPPED=$(read_summary zapped)
+SURVIVED=$(read_summary survived)
+TIMEOUT=$(read_summary timeout)
+TOTAL=$(read_summary total)
+PARDONED=$(read_summary pardoned)
+VERDICTS=$((ZAPPED + SURVIVED + TIMEOUT))
+ELIGIBLE=$((TOTAL - PARDONED))
+# Older pytest-gremlins versions have no error field: whatever got no verdict errored.
+ERROR=$(jq -r --argjson derived "$((ELIGIBLE - VERDICTS))" '.summary.error // $derived' "${REPORT}")
+
+EVALUATION_STATUS=$(jq -r '.summary.evaluation_status // empty' "${REPORT}")
+
+write_outputs() {
   {
-    echo "score=100"
-    echo "zapped=0"
-    echo "survived=0"
-    echo "timeout=0"
-    echo "total=0"
-    echo "pardoned=0"
+    [[ -z "${1:-}" ]] || echo "score=${SCORE}"
+    echo "zapped=${ZAPPED}"
+    echo "survived=${SURVIVED}"
+    echo "timeout=${TIMEOUT}"
+    echo "total=${TOTAL}"
+    echo "pardoned=${PARDONED}"
+    echo "error=${ERROR}"
+    echo "evaluated=${2}"
   } >> "${GITHUB_OUTPUT}"
-  echo "Mutation score: 100% (no mutations generated)"
+}
+
+if [[ "${ELIGIBLE}" -le 0 ]]; then
+  write_outputs "" false
+  echo "Mutation score not computed: no gremlins were eligible (${TOTAL} total, ${PARDONED} pardoned). The ratchet is left unchanged."
   exit 0
 fi
 
-# Extract summary fields using jq
-SCORE=$(jq -r '.summary.percentage' "${REPORT}")
-ZAPPED=$(jq -r '.summary.zapped' "${REPORT}")
-SURVIVED=$(jq -r '.summary.survived' "${REPORT}")
-TIMEOUT=$(jq -r '.summary.timeout' "${REPORT}")
-TOTAL=$(jq -r '.summary.total' "${REPORT}")
-PARDONED=$(jq -r '.summary.pardoned' "${REPORT}")
+if [[ -n "${EVALUATION_STATUS}" && "${EVALUATION_STATUS}" != "complete" ]]; then
+  echo "::error::pytest-gremlins reported evaluation_status '${EVALUATION_STATUS}' (${ERROR} errored of ${ELIGIBLE} eligible); the mutation score is not trustworthy."
+  exit 1
+fi
 
-# Set outputs
-{
-  echo "score=${SCORE}"
-  echo "zapped=${ZAPPED}"
-  echo "survived=${SURVIVED}"
-  echo "timeout=${TIMEOUT}"
-  echo "total=${TOTAL}"
-  echo "pardoned=${PARDONED}"
-} >> "${GITHUB_OUTPUT}"
+if [[ "${VERDICTS}" -eq 0 ]]; then
+  echo "::error::no gremlin reached a verdict: ${ERROR} errored of ${ELIGIBLE} eligible. ${LIKELY_CAUSES}"
+  exit 1
+fi
 
-echo "Mutation score: ${SCORE}% (${ZAPPED} zapped, ${SURVIVED} survived, ${TIMEOUT} timeout, ${PARDONED} pardoned out of ${TOTAL} total)"
+write_outputs score true
+
+echo "Mutation score: ${SCORE}% (${ZAPPED} zapped, ${SURVIVED} survived, ${TIMEOUT} timeout, ${ERROR} errored, ${PARDONED} pardoned out of ${TOTAL} total)"

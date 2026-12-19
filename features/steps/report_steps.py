@@ -144,9 +144,10 @@ def step_report_evaluation_status(context, status):
 
 @when('the action parses the report and ratchets')
 def step_parse_and_ratchet(context):
-    context.parse = _run_script(context, 'parse-report.sh')
-    context.result = context.parse
-    if context.parse.returncode != 0:
+    parse = _run_script(context, 'parse-report.sh')
+    context.result = parse
+    context.log = _log_of(parse)
+    if parse.returncode != 0:
         return
     outputs = _outputs(context)
     context.result = _run_script(context, 'ratchet.sh', {
@@ -154,6 +155,7 @@ def step_parse_and_ratchet(context):
         'INPUT_EVALUATED': outputs.get('evaluated', 'true'),
         'INPUT_RATCHET_FILE': RATCHET_FILE,
     })
+    context.log += _log_of(context.result)
 
 
 _FAKE_CURL = '''#!/usr/bin/env bash
@@ -182,8 +184,12 @@ def step_build_pr_comment(context):
     context.comment = json.loads(capture.read_text())['body']
 
 
+def _log_of(completed):
+    return completed.stdout + completed.stderr
+
+
 def _log(context):
-    return context.result.stdout + context.result.stderr
+    return getattr(context, 'log', None) or _log_of(context.result)
 
 
 @then('the script exits non-zero')
