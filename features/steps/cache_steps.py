@@ -30,7 +30,8 @@ def _read_steps():
 
 
 def _step_names_in_order():
-    return [name.strip() for name in _STEP_START.findall(open(_ACTION_YML, encoding='utf-8').read())]
+    with open(_ACTION_YML, encoding='utf-8') as action_file:
+        return [name.strip() for name in _STEP_START.findall(action_file.read())]
 
 
 def _field(step_text, field_name):
@@ -99,6 +100,20 @@ def step_condition_includes(context, expression):
 def step_runs_after(context, earlier_step):
     names = _step_names_in_order()
     assert names.index(context.step_name) > names.index(earlier_step)
+
+
+@then('it runs before the "{later_step}" step')
+def step_runs_before(context, later_step):
+    names = _step_names_in_order()
+    assert names.index(context.step_name) < names.index(later_step), (
+        f'{context.step_name!r} does not run before {later_step!r}; order is {names}'
+    )
+
+
+@then('it uses "{action}"')
+def step_uses(context, action):
+    used = _field(context.step_text, 'uses')
+    assert used == action, f'{context.step_name!r} uses {used!r}, not {action!r}'
 
 
 @then("its key is the restore step's cache-primary-key output")

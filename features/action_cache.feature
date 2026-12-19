@@ -38,3 +38,15 @@ Feature: The action caches the directory pytest-gremlins writes and pins a compa
   Scenario: The restore step still honours the cache input
     When I read the "Restore gremlins cache" step
     Then its condition includes "inputs.cache == 'true'"
+
+  Scenario: The restore step uses actions/cache/restore@v4
+    When I read the "Restore gremlins cache" step
+    Then it uses "actions/cache/restore@v4"
+
+  Scenario: The save step uses actions/cache/save@v4
+    When I read the "Save gremlins cache" step
+    Then it uses "actions/cache/save@v4"
+
+  Scenario: The restore step runs before the mutation run
+    When I read the "Restore gremlins cache" step
+    Then it runs before the "Run mutation testing" step

@@ -70,7 +70,8 @@ jobs:
 
 With `cache: 'true'` (the default) the action restores `.gremlins_cache/` before the run and saves it after,
 even when the score check fails. The key hashes your source files, test files and `pyproject.toml`, and a
-changed file still starts from the closest earlier cache.
+changed file still starts from the most recently saved cache, because the `gremlins-` restore-keys prefix matches
+any earlier key.
 
 Releases before v1.2.1 cached `.gremlin-cache.db`, a file pytest-gremlins never writes, so the cache was never
 warmed and every run started cold. The first run after upgrading rebuilds the cache once. The action also now
