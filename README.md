@@ -64,8 +64,8 @@ jobs:
 | `targets` | `''` | Source paths to mutate |
 | `extra-args` | `''` | Additional pytest arguments |
 | `ratchet-file` | `'.gremlins-score'` | Score threshold file |
-| `command-prefix` | `''` | Command prefix for pytest, such as `uv run` or `poetry run` |
-| `skip-install` | `'false'` | Skip installing pytest-gremlins because your environment provides it. The run fails if the installed version is older than the minimum below |
+| `command-prefix` | `''` | Command prefix for pytest, such as `uv run` or `poetry run`. With no prefix, `python` on `PATH` must be the interpreter that runs pytest (it is the one `skip-install` checks) |
+| `skip-install` | `'false'` | Skip installing pytest-gremlins because your environment provides it. The run fails if the installed version is older than the minimum below. With no `command-prefix`, the `python` on `PATH` must be the interpreter that runs pytest |
 | `pr-comment` | `'true'` | Post PR comment |
 
 ## Caching
@@ -85,7 +85,7 @@ The action supports `pytest-gremlins>=1.14.0,<2`. 1.14.0 is the first release th
 1.5.1 was the first to write the JSON report and every field the action requires, but only 1.14.0 writes a report
 for a run with zero gremlins, which the action needs to pass without a score instead of failing on a missing report. By default the action installs that range. With
 `skip-install: 'true'` it checks the pytest-gremlins that `command-prefix` runs and fails, naming the installed and
-required versions, when it is older than 1.14.0 or missing.
+required versions, when it is older than 1.14.0 or missing. A version at or above 2 logs a warning that the action is untested with that major version and the run continues. A passing check prints the version it found.
 
 ## Outputs
 

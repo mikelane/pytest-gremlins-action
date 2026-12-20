@@ -48,22 +48,72 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
     And its environment maps "INPUT_COMMAND_PREFIX" to "inputs.command-prefix"
     And it runs before the "Run mutation testing" step
 
-  Scenario Outline: The installed version is compared with the minimum in the environment the command runs in
+  Scenario Outline: A version below the minimum fails the check and is named in the error
     Given pytest-gremlins "<installed>" is installed where the command prefix runs
     When the installed version check runs
-    Then the installed version check <outcome>
+    Then the installed version check fails
+    And the log has an error naming the installed version
 
     Examples:
-      | installed | outcome   |
-      | 1.4.0     | fails     |
-      | 1.5.0     | fails     |
-            | 1.5.1     | fails     |
-      | 1.13.2    | fails     |
-      | 1.14.0b0  | fails     |
-      | 1.14.0    | passes    |
-      | 1.14.0.post1 | passes |
-      | 1.16.1    | passes    |
-      | 2.0.0     | passes    |
+      | installed |
+      | 1.4.0     |
+      | 1.5.0     |
+      | 1.5.1     |
+      | 1.13.2    |
+      | 1.14.0b0  |
+
+  Scenario Outline: A version at the minimum or above passes the check without a warning
+    Given pytest-gremlins "<installed>" is installed where the command prefix runs
+    When the installed version check runs
+    Then the installed version check passes
+    And the log has no warning
+
+    Examples:
+      | installed    |
+      | 1.14.0       |
+      | 1.14.0.post1 |
+      | 1.16.1       |
+
+  Scenario: A passing check prints the version it found as plain text
+    Given pytest-gremlins "1.16.1" is installed where the command prefix runs
+    When the installed version check runs
+    Then the installed version check passes
+    And the log has a plain line naming "pytest-gremlins 1.16.1"
+
+  Scenario Outline: A version at the next major version or above passes with a warning that it is untested
+    Given pytest-gremlins "<installed>" is installed where the command prefix runs
+    When the installed version check runs
+    Then the installed version check passes
+    And the log has a warning naming "<installed>"
+    And the log has a warning naming "not been tested"
+
+    Examples:
+      | installed |
+      | 2.0.0     |
+      | 3.1.4     |
+
+  Scenario Outline: A version string pip cannot have produced is reported as a workflow error
+    Given pytest-gremlins "<installed>" is installed where the command prefix runs
+    When the installed version check runs
+    Then the installed version check exits with status 2
+    And the log has an error naming "<installed>"
+    And the log has an error naming "not a valid version"
+
+    Examples:
+      | installed  |
+      | garbage    |
+      | 1.14.0-foo |
+
+  Scenario: A Python without the packaging module is reported as a workflow error
+    Given pytest-gremlins "1.14.0" is installed where the command prefix runs without the packaging module
+    When the installed version check runs
+    Then the installed version check exits with status 2
+    And the log has an error naming "packaging"
+
+  Scenario: The version checker run without its arguments prints its usage and exits with status 2
+    When the version checker runs with no arguments
+    Then the installed version check exits with status 2
+    And the log says "usage: compare_installed_version.py"
 
   Scenario: An older version is reported with the installed and the required version
     Given pytest-gremlins "1.4.0" is installed where the command prefix runs
@@ -72,9 +122,44 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
     And the log has an error naming the minimum pytest-gremlins version
     And the log has an error naming "skip-install"
 
-  Scenario: A missing pytest-gremlins is reported with the required version
+  Scenario: A missing pytest-gremlins is reported with the required version and the interpreter
     Given pytest-gremlins is not installed where the command prefix runs
     When the installed version check runs
     Then the installed version check fails
     And the log has an error naming "not installed"
     And the log has an error naming the minimum pytest-gremlins version
+    And the log has an error naming the interpreter that ran the check
+
+  Scenario: A missing pytest-gremlins behind a command prefix does not suggest skip-install false
+    Given pytest-gremlins is not installed where the command prefix runs
+    When the installed version check runs
+    Then the log does not say "skip-install to false"
+
+  Scenario: A missing pytest-gremlins with no command prefix suggests skip-install false
+    Given no command prefix is set and the python on PATH has no pytest-gremlins
+    When the installed version check runs
+    Then the installed version check fails
+    And the log has an error naming "skip-install to false"
+
+  Scenario: A command prefix that cannot be run is reported with the prefix
+    Given the command prefix exits with status 127
+    When the installed version check runs
+    Then the installed version check exits with status 127
+    And the log has an error naming "command-prefix"
+    And the log has an error naming "127"
+
+  Scenario: A two-word command prefix is passed to the version check intact
+    Given pytest-gremlins "1.14.0" is installed where a two-word command prefix runs
+    When the installed version check runs
+    Then the installed version check passes
+
+  Scenario: With no command prefix the python on PATH is the one that is checked
+    Given no command prefix is set and the python on PATH has pytest-gremlins "1.16.1" installed
+    When the installed version check runs
+    Then the installed version check passes
+    And the log has a plain line naming "pytest-gremlins 1.16.1"
+
+  Scenario: A failed pip install is reported as a workflow error naming the requirement
+    When the install script runs with a stub pip that fails
+    Then the install script fails
+    And the log has an error naming the pip requirement

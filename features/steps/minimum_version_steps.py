@@ -110,11 +110,11 @@ def step_no_requirement_literal(context: Context) -> None:
 
 _STUB_PIP = '''#!/usr/bin/env bash
 printf '%s\\n' "$@" > "${STUB_PIP_ARGUMENTS_FILE}"
+exit "${STUB_PIP_EXIT_STATUS:-0}"
 '''
 
 
-@when('the install script runs with a stub pip')
-def step_install_with_stub_pip(context: Context) -> None:
+def _run_install_script(context: Context, pip_exit_status: int) -> None:
     bin_dir = Path(context.tmpdir) / 'bin'
     bin_dir.mkdir()
     pip = bin_dir / 'pip'
@@ -122,20 +122,49 @@ def step_install_with_stub_pip(context: Context) -> None:
     pip.chmod(0o755)
     capture = Path(context.tmpdir) / 'pip-arguments'
     env = subprocess_env(
-        PATH=f'{bin_dir}{os.pathsep}{subprocess_env()["PATH"]}', STUB_PIP_ARGUMENTS_FILE=str(capture),
+        PATH=f'{bin_dir}{os.pathsep}{subprocess_env()["PATH"]}',
+        STUB_PIP_ARGUMENTS_FILE=str(capture),
+        STUB_PIP_EXIT_STATUS=str(pip_exit_status),
     )
-    completed = subprocess.run(
+    context.completed = subprocess.run(
         ['bash', str(SCRIPTS_DIR / 'install-pytest-gremlins.sh')], cwd=context.tmpdir,
         capture_output=True, text=True, env=env, check=False,
     )
-    assert completed.returncode == 0, completed.stdout + completed.stderr
+    context.log = context.completed.stdout + context.completed.stderr
     context.pip_arguments = capture.read_text(encoding='utf-8').splitlines()
+
+
+def _pip_requirement() -> str:
+    return f'pytest-gremlins>={_minimum_version()},<{_next_major_version()}'
+
+
+@when('the install script runs with a stub pip')
+def step_install_with_stub_pip(context: Context) -> None:
+    _run_install_script(context, pip_exit_status=0)
+    assert context.completed.returncode == 0, context.log
+
+
+@when('the install script runs with a stub pip that fails')
+def step_install_with_failing_pip(context: Context) -> None:
+    _run_install_script(context, pip_exit_status=1)
+
+
+@then('the install script fails')
+def step_install_fails(context: Context) -> None:
+    assert context.completed.returncode != 0, context.log
+
+
+@then('the log has an error naming the pip requirement')
+def step_log_names_pip_requirement(context: Context) -> None:
+    errors = _error_lines(context)
+    assert any(_pip_requirement() in error for error in errors), (
+        f'no ::error:: line names {_pip_requirement()}:\n{context.log}'
+    )
 
 
 @then('pip is asked for the minimum with an upper bound at the next major version')
 def step_pip_requirement(context: Context) -> None:
-    expected = f'pytest-gremlins>={_minimum_version()},<{_next_major_version()}'
-    assert context.pip_arguments == ['install', expected], f'pip was called with {context.pip_arguments}'
+    assert context.pip_arguments == ['install', _pip_requirement()], f'pip was called with {context.pip_arguments}'
 
 
 @then('every report field the scripts read is mapped to a first release')
@@ -224,58 +253,180 @@ def step_documents_cite_next_major(context: Context) -> None:
     assert not any(wrong.values()), f'documents cite an upper bound other than {_next_major_version()}: {wrong}'
 
 
+def _error_lines(context: Context) -> list[str]:
+    return [line for line in context.log.splitlines() if line.startswith('::error::')]
+
+
 @then('the log has an error naming the minimum pytest-gremlins version')
 def step_log_names_minimum(context: Context) -> None:
-    errors = [line for line in context.log.splitlines() if line.startswith('::error::')]
-    assert any(_minimum_version() in error for error in errors), f'no ::error:: line names {_minimum_version()}:\n{context.log}'
+    errors = _error_lines(context)
+    assert any(_minimum_version() in error for error in errors), (
+        f'no ::error:: line names {_minimum_version()}:\n{context.log}'
+    )
+
+
+@then('the log has an error naming the installed version')
+def step_log_names_installed_version(context: Context) -> None:
+    errors = _error_lines(context)
+    assert any(context.installed_version in error for error in errors), (
+        f'no ::error:: line names {context.installed_version}:\n{context.log}'
+    )
+
+
+@then('the log has an error naming the interpreter that ran the check')
+def step_log_names_interpreter(context: Context) -> None:
+    errors = _error_lines(context)
+    assert any(sys.executable in error for error in errors), (
+        f'no ::error:: line names the interpreter {sys.executable}:\n{context.log}'
+    )
+
+
+@then('the log has a plain line naming "{text}"')
+def step_log_has_plain_line(context: Context, text: str) -> None:
+    plain_lines = [line for line in context.log.splitlines() if not line.startswith('::')]
+    assert any(text in line for line in plain_lines), f'no plain line names {text!r}:\n{context.log}'
 
 
 _PREFIX_WITH_GREMLINS_INSTALLED = '''#!/usr/bin/env bash
 shift
 PYTHONPATH="{site}" exec "{python}" "$@"
 '''
+_PREFIX_WITHOUT_PACKAGING = '''#!/usr/bin/env bash
+shift
+PYTHONPATH="{site}" exec "{python}" -S "$@"
+'''
 _PREFIX_WITHOUT_GREMLINS = '''#!/usr/bin/env bash
 shift
 exec "{python}" -S "$@"
 '''
+_TWO_WORD_PREFIX = '''#!/usr/bin/env bash
+[[ "$1" == "run" ]] || {{ echo "expected the second prefix word 'run', got '$1'" >&2; exit 64; }}
+shift 2
+PYTHONPATH="{site}" exec "{python}" "$@"
+'''
+_PREFIX_THAT_EXITS = '''#!/usr/bin/env bash
+exit {status}
+'''
+_PYTHON_ON_PATH = '''#!/usr/bin/env bash
+PYTHONPATH="{site}" exec "{python}" "$@"
+'''
+_PYTHON_ON_PATH_WITHOUT_GREMLINS = '''#!/usr/bin/env bash
+exec "{python}" -S "$@"
+'''
 
 
-def _write_prefix(context: Context, text: str) -> None:
-    prefix = Path(context.tmpdir) / 'prefix'
-    prefix.write_text(text)
-    prefix.chmod(0o755)
-    context.command_prefix = str(prefix)
+def _write_executable(path: Path, text: str) -> str:
+    path.write_text(text)
+    path.chmod(0o755)
+    return str(path)
 
 
-@given('pytest-gremlins "{installed_version}" is installed where the command prefix runs')
-def step_installed_version(context: Context, installed_version: str) -> None:
+def _install_fake_distribution(context: Context, installed_version: str) -> Path:
+    """Create a site directory in which importlib.metadata finds pytest-gremlins at the given version."""
     site = Path(context.tmpdir) / 'fake-site'
     metadata = site / f'pytest_gremlins-{installed_version}.dist-info'
     metadata.mkdir(parents=True)
     (metadata / 'METADATA').write_text(
         f'Metadata-Version: 2.1\nName: pytest-gremlins\nVersion: {installed_version}\n'
     )
-    _write_prefix(context, _PREFIX_WITH_GREMLINS_INSTALLED.format(site=site, python=sys.executable))
+    context.installed_version = installed_version
+    return site
+
+
+def _set_prefix(context: Context, template: str, **fields: object) -> None:
+    prefix = Path(context.tmpdir) / 'prefix'
+    context.command_prefix = _write_executable(prefix, template.format(python=sys.executable, **fields))
+
+
+def _put_python_on_path(context: Context, template: str, **fields: object) -> None:
+    bin_dir = Path(context.tmpdir) / 'python-bin'
+    bin_dir.mkdir()
+    _write_executable(bin_dir / 'python', template.format(python=sys.executable, **fields))
+    context.command_prefix = ''
+    context.python_bin_dir = bin_dir
+
+
+@given('pytest-gremlins "{installed_version}" is installed where the command prefix runs')
+def step_installed_version(context: Context, installed_version: str) -> None:
+    site = _install_fake_distribution(context, installed_version)
+    _set_prefix(context, _PREFIX_WITH_GREMLINS_INSTALLED, site=site)
+
+
+@given('pytest-gremlins "{installed_version}" is installed where the command prefix runs without the packaging module')
+def step_installed_without_packaging(context: Context, installed_version: str) -> None:
+    site = _install_fake_distribution(context, installed_version)
+    _set_prefix(context, _PREFIX_WITHOUT_PACKAGING, site=site)
+
+
+@given('pytest-gremlins "{installed_version}" is installed where a two-word command prefix runs')
+def step_installed_with_two_word_prefix(context: Context, installed_version: str) -> None:
+    site = _install_fake_distribution(context, installed_version)
+    _set_prefix(context, _TWO_WORD_PREFIX, site=site)
+    context.command_prefix = f'{context.command_prefix} run'
 
 
 @given('pytest-gremlins is not installed where the command prefix runs')
 def step_not_installed(context: Context) -> None:
-    _write_prefix(context, _PREFIX_WITHOUT_GREMLINS.format(python=sys.executable))
+    _set_prefix(context, _PREFIX_WITHOUT_GREMLINS)
+
+
+@given('the command prefix exits with status {status:d}')
+def step_prefix_exits(context: Context, status: int) -> None:
+    _set_prefix(context, _PREFIX_THAT_EXITS, status=status)
+
+
+@given('no command prefix is set and the python on PATH has pytest-gremlins "{installed_version}" installed')
+def step_python_on_path_with_gremlins(context: Context, installed_version: str) -> None:
+    site = _install_fake_distribution(context, installed_version)
+    _put_python_on_path(context, _PYTHON_ON_PATH, site=site)
+
+
+@given('no command prefix is set and the python on PATH has no pytest-gremlins')
+def step_python_on_path_without_gremlins(context: Context) -> None:
+    _put_python_on_path(context, _PYTHON_ON_PATH_WITHOUT_GREMLINS)
 
 
 @when('the installed version check runs')
 def step_run_version_check(context: Context) -> None:
-    env = subprocess_env(INPUT_COMMAND_PREFIX=context.command_prefix)
+    path = subprocess_env()['PATH']
+    python_bin_dir = getattr(context, 'python_bin_dir', None)
+    env = subprocess_env(
+        INPUT_COMMAND_PREFIX=context.command_prefix,
+        PATH=f'{python_bin_dir}{os.pathsep}{path}' if python_bin_dir else path,
+    )
     context.completed = subprocess.run(
         ['bash', str(SCRIPTS_DIR / 'check-installed-version.sh')], cwd=context.tmpdir,
         capture_output=True, text=True, env=env, check=False,
     )
     context.log = context.completed.stdout + context.completed.stderr
+    context.warnings = [line for line in context.log.splitlines() if line.startswith('::warning::')]
 
 
-@then('the installed version check {outcome}')
-def step_version_check_outcome(context: Context, outcome: str) -> None:
-    expected_exit_is_zero = {'passes': True, 'fails': False}[outcome]
-    assert (context.completed.returncode == 0) == expected_exit_is_zero, (
-        f'expected the check to pass={expected_exit_is_zero}, exit {context.completed.returncode}:\n{context.log}'
+@when('the version checker runs with no arguments')
+def step_run_checker_without_arguments(context: Context) -> None:
+    context.completed = subprocess.run(
+        [sys.executable, str(SCRIPTS_DIR / 'compare_installed_version.py')], cwd=context.tmpdir,
+        capture_output=True, text=True, env=subprocess_env(), check=False,
     )
+    context.log = context.completed.stdout + context.completed.stderr
+
+
+def _assert_exit_status(context: Context, expected: int) -> None:
+    assert context.completed.returncode == expected, (
+        f'expected exit status {expected}, got {context.completed.returncode}:\n{context.log}'
+    )
+
+
+@then('the installed version check passes')
+def step_version_check_passes(context: Context) -> None:
+    _assert_exit_status(context, 0)
+
+
+@then('the installed version check fails')
+def step_version_check_fails(context: Context) -> None:
+    _assert_exit_status(context, 1)
+
+
+@then('the installed version check exits with status {status:d}')
+def step_version_check_exit_status(context: Context, status: int) -> None:
+    _assert_exit_status(context, status)

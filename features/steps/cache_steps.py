@@ -130,7 +130,8 @@ def step_environment_maps(context: Context, variable: str, input_name: str) -> N
     environment = _step_environment(context.step_text)
     expected = f'${{{{ {input_name} }}}}'
     assert environment.get(variable) == expected, (
-        f'{context.step_name!r} maps {variable} to {environment.get(variable)!r}, not {expected!r}; env is {environment}'
+        f'{context.step_name!r} maps {variable} to {environment.get(variable)!r}, not {expected!r}; '
+        f'env is {environment}'
     )
 
 
