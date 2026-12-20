@@ -9,6 +9,8 @@ set -euo pipefail
 SCRIPT_DIR="$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source=scripts/pytest-gremlins-requirement.sh
 source "${SCRIPT_DIR}/pytest-gremlins-requirement.sh"
+# shellcheck source=scripts/escape-workflow-command-data.sh
+source "${SCRIPT_DIR}/escape-workflow-command-data.sh"
 
 COMMAND_PREFIX="${INPUT_COMMAND_PREFIX:-}"
 PREFIX=()
@@ -16,15 +18,24 @@ if [[ -n "${COMMAND_PREFIX}" ]]; then
   read -ra PREFIX <<< "${COMMAND_PREFIX}"
 fi
 
-STATUS=0
-"${PREFIX[@]+"${PREFIX[@]}"}" python "${SCRIPT_DIR}/compare_installed_version.py" \
-  pytest-gremlins "${PYTEST_GREMLINS_MINIMUM}" "${PYTEST_GREMLINS_NEXT_MAJOR}" "${COMMAND_PREFIX}" || STATUS=$?
+OUTPUT_FILE="$(mktemp)"
+trap 'rm -f "${OUTPUT_FILE}"' EXIT
 
-# 0 means supported, 1 means unsupported and 2 means the checker already explained why it could not compare.
-# Anything else means the command did not run the checker at all (127 when the tool or python is missing).
-if (( STATUS > 2 )); then
-  echo "::error::Could not check the installed pytest-gremlins version: the command-prefix '${COMMAND_PREFIX}' \
-followed by python exited with status ${STATUS} before the check ran. Make sure that command exists in the \
-environment this action runs in."
+# The output is streamed to the log and kept, so a status can be explained when the checker did not explain it.
+set +e
+{
+  "${PREFIX[@]+"${PREFIX[@]}"}" python "${SCRIPT_DIR}/compare_installed_version.py" \
+    pytest-gremlins "${PYTEST_GREMLINS_MINIMUM}" "${PYTEST_GREMLINS_NEXT_MAJOR}" "${COMMAND_PREFIX}"
+} 2>&1 | tee "${OUTPUT_FILE}"
+STATUS="${PIPESTATUS[0]}"
+set -e
+
+# The checker prints an ::error:: line on every non-zero exit, so a failing status with none means the command
+# prefix itself failed. That includes 1 and 2, which the checker also uses, and anything above 2, such as 127
+# when the tool or python is missing.
+if (( STATUS != 0 )) && ! grep -q '^::error::' "${OUTPUT_FILE}"; then
+  echo "::error::Could not check the installed pytest-gremlins version: the command-prefix \
+'$(escape_workflow_command_data "${COMMAND_PREFIX}")' followed by python exited with status ${STATUS} before the \
+check ran. Make sure that command exists in the environment this action runs in."
 fi
 exit "${STATUS}"

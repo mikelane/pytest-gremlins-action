@@ -7,15 +7,9 @@ set -euo pipefail
 
 PYTHON_VERSION="${INPUT_PYTHON_VERSION:-}"
 
-# Workflow commands end at a newline and treat % as an escape, so the caller-supplied value is escaped the way
-# the runner expects instead of being allowed to start a command of its own.
-escape_workflow_command_data() {
-  local data="$1"
-  data="${data//'%'/'%25'}"
-  data="${data//$'\r'/'%0D'}"
-  data="${data//$'\n'/'%0A'}"
-  printf '%s' "${data}"
-}
+SCRIPT_DIR="$(dirname "${BASH_SOURCE[0]}")"
+# shellcheck source=scripts/escape-workflow-command-data.sh
+source "${SCRIPT_DIR}/escape-workflow-command-data.sh"
 
 if [[ -n "${PYTHON_VERSION}" ]]; then
   echo "::warning::The python-version input is deprecated, does nothing, and will be removed in v2: this action does \

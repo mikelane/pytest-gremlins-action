@@ -163,3 +163,19 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
     When the install script runs with a stub pip that fails
     Then the install script fails
     And the log has an error naming the pip requirement
+
+  Scenario Outline: A command prefix that exits with a status the checker also uses is still explained
+    Given the command prefix exits with status <status>
+    When the installed version check runs
+    Then the installed version check exits with status <status>
+    And the log has an error naming "command-prefix"
+
+    Examples:
+      | status |
+      | 1      |
+      | 2      |
+
+  Scenario: A multi-line command prefix cannot start a workflow command of its own
+    Given the command prefix is a missing program followed by a line that starts a workflow command
+    When the installed version check runs
+    Then no line of the log starts a workflow command other than error and warning

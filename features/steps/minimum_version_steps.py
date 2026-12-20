@@ -430,3 +430,17 @@ def step_version_check_fails(context: Context) -> None:
 @then('the installed version check exits with status {status:d}')
 def step_version_check_exit_status(context: Context, status: int) -> None:
     _assert_exit_status(context, status)
+
+
+@given('the command prefix is a missing program followed by a line that starts a workflow command')
+def step_prefix_with_injected_line(context: Context) -> None:
+    context.command_prefix = 'no-such-prefix-program\n::add-mask::injected'
+
+
+@then('no line of the log starts a workflow command other than error and warning')
+def step_no_foreign_workflow_command(context: Context) -> None:
+    foreign = [
+        line for line in context.log.splitlines()
+        if line.startswith('::') and not line.startswith(('::error::', '::warning::'))
+    ]
+    assert not foreign, f'the prefix injected workflow commands: {foreign}\n{context.log}'
