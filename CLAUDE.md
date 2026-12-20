@@ -18,7 +18,7 @@ GitHub Actions composite action that wraps [pytest-gremlins](https://github.com/
 ## How the Action Works
 
 1. Restore `.gremlins_cache/` via `actions/cache/restore` (pinned to a commit SHA, `# v4.3.0`) (if `cache: 'true'`)
-2. `pip install "pytest-gremlins>=1.14.0,<2"` via `scripts/install-pytest-gremlins.sh` (skipped when `skip-install: 'true'`, which instead fails if the pytest-gremlins in the `command-prefix` environment is older than the minimum). The range lives only in `scripts/pytest-gremlins-requirement.env`
+2. `pip install "pytest-gremlins>=1.14.0,<2"` via `scripts/install-pytest-gremlins.sh` (skipped when `skip-install: 'true'`, which instead fails if the pytest-gremlins in the `command-prefix` environment is older than the minimum). The range lives only in `scripts/pytest-gremlins-requirement.sh`. `features/report_contract_releases.json` maps each report field and behavior the scripts rely on to the first pytest-gremlins release that provides it, and the scenarios require the minimum to equal the newest release among the required entries
 3. Run `pytest --gremlins --gremlin-report=json` with flags built from inputs
 4. Parse `gremlin-report.json` with `jq` → set GitHub outputs
 5. Ratchet: compare score against `.gremlins-score`, fail if decreased, auto-commit if improved

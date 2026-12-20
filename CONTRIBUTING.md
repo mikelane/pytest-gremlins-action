@@ -38,6 +38,13 @@ validate the action structure.
     - scope: optional, e.g. (action), (cache), (parallel)
     - summary: lowercase, no trailing period, <= 72 chars
 
+## Changing the Minimum pytest-gremlins Version
+
+The supported range is written once, in `scripts/pytest-gremlins-requirement.sh`. When the action starts relying
+on a new report field or behavior, add it to `features/report_contract_releases.json` with the first release that
+provides it; the scenarios fail until the minimum in the requirement file matches the newest required release and
+the README and CLAUDE.md cite the same range.
+
 ## Release Notes
 
 This repository has no `CHANGELOG.md` and does not need one. Release notes live in

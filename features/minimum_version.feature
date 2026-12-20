@@ -1,13 +1,14 @@
 Feature: The action states one minimum pytest-gremlins version and fails clearly below it
 
   The minimum is the first pytest-gremlins release that writes every report field the scripts require.
-  scripts/pytest-gremlins-requirement.env is the only place it is written down in code.
+  scripts/pytest-gremlins-requirement.sh is the only place it is written down in code.
 
   Background:
     Given the action definition in action.yml
 
   Scenario: The minimum is written in one place
     Then no script or action.yml repeats the minimum version as a literal
+    And no script or action.yml writes a pytest-gremlins version requirement as a literal
 
   Scenario: The install step installs the minimum below the next major version
     When I read the "Install pytest-gremlins" step
@@ -17,6 +18,12 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
 
   Scenario: Every report field the scripts read is mapped to the release that first writes it
     Then every report field the scripts read is mapped to a first release
+
+  Scenario: The summary fields the eligibility check requires are the ones the contract map marks required
+    Then the summary fields the eligibility check requires are the ones the contract map marks required
+
+  Scenario: Every contract map entry is read by a script or describes a behavior
+    Then every contract map entry is read by a script or describes a behavior
 
   Scenario: The minimum is the newest first release among the required fields and behaviors
     Then the minimum is the newest first release among the required report fields and behaviors
@@ -30,8 +37,9 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
     When the action parses the report and ratchets
     Then the log has an error naming the minimum pytest-gremlins version
 
-  Scenario: The README and CLAUDE.md cite the minimum
-    Then every minimum version the README and CLAUDE.md cite is the minimum
+  Scenario: The documents cite the minimum and the next major version
+    Then every minimum version the README, CLAUDE.md and CONTRIBUTING.md cite is the minimum
+    And every upper bound the README, CLAUDE.md and CONTRIBUTING.md cite is the next major version
 
   Scenario: The installed version is checked when the install is skipped
     When I read the "Check the installed pytest-gremlins version" step

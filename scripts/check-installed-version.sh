@@ -5,8 +5,8 @@ set -euo pipefail
 # The version is read through the same command prefix the tests run under (uv run, poetry run, ...), because
 # that environment, not the runner's own Python, is the one that executes pytest.
 
-# shellcheck source=/dev/null
-source "$(dirname "${BASH_SOURCE[0]}")/pytest-gremlins-requirement.env"
+# shellcheck source=scripts/pytest-gremlins-requirement.sh
+source "$(dirname "${BASH_SOURCE[0]}")/pytest-gremlins-requirement.sh"
 
 PREFIX=()
 if [[ -n "${INPUT_COMMAND_PREFIX:-}" ]]; then

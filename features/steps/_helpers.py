@@ -41,6 +41,13 @@ _SUBPROCESS_ENV_KEYS = {
 # Public helpers
 # ---------------------------------------------------------------------------
 
+def subprocess_env(**extra: str) -> dict[str, str]:
+    """Return the allowlisted part of the environment, plus the given variables, for a child process."""
+    env = {key: value for key, value in os.environ.items() if key in _SUBPROCESS_ENV_KEYS}
+    env.update(extra)
+    return env
+
+
 @functools.cache
 def plugin_cache_dir_name() -> str:
     """Return the name of the directory the installed pytest-gremlins creates for its incremental cache.
@@ -103,9 +110,7 @@ def run_pytest_gremlins(fixture_dir, extra_args=None, env_overrides=None):
         f'--rootdir={fixture_dir}',
         fixture_dir,
     ] + (extra_args or [])
-    env = {k: v for k, v in os.environ.items() if k in _SUBPROCESS_ENV_KEYS}
-    if env_overrides:
-        env.update(env_overrides)
+    env = subprocess_env(**(env_overrides or {}))
     start_time = time.monotonic()
     try:
         completed_process = subprocess.run(
