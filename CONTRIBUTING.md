@@ -38,6 +38,13 @@ validate the action structure.
     - scope: optional, e.g. (action), (cache), (parallel)
     - summary: lowercase, no trailing period, <= 72 chars
 
+## Release Notes
+
+This repository has no `CHANGELOG.md` and does not need one. Release notes live in
+[GitHub Releases](https://github.com/mikelane/pytest-gremlins-action/releases) only: write them in the release
+that publishes the tag, and put anything a user must act on (a changed default, a new minimum
+pytest-gremlins version, a deprecated input) at the top.
+
 ## Reporting Security Issues
 
 **Do not open a public issue for security vulnerabilities.** See [SECURITY.md](SECURITY.md).
