@@ -57,13 +57,15 @@ jobs:
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `python-version` | `'3.12'` | Python version |
+| `python-version` | `''` | **Deprecated, does nothing, and will be removed in v2.** The action never installs a Python; set one up with `actions/setup-python`. Setting it to any value logs a warning |
 | `parallel` | `'true'` | Enable parallel mutation testing |
 | `workers` | `''` | Worker count (empty = all cores) |
 | `cache` | `'true'` | Enable incremental cache |
 | `targets` | `''` | Source paths to mutate |
 | `extra-args` | `''` | Additional pytest arguments |
 | `ratchet-file` | `'.gremlins-score'` | Score threshold file |
+| `command-prefix` | `''` | Command prefix for pytest, such as `uv run` or `poetry run`. With no prefix, `python` on `PATH` must be the interpreter that runs pytest (it is the one `skip-install` checks) |
+| `skip-install` | `'false'` | Skip installing pytest-gremlins because your environment provides it. The run fails if the installed version is older than the minimum below. With no `command-prefix`, the `python` on `PATH` must be the interpreter that runs pytest |
 | `pr-comment` | `'true'` | Post PR comment |
 
 ## Caching
@@ -75,7 +77,15 @@ any earlier key.
 
 Releases before v1.2.1 cached `.gremlin-cache.db`, a file pytest-gremlins never writes, so the cache was never
 warmed and every run started cold. The first run after upgrading rebuilds the cache once. The action also now
-installs `pytest-gremlins>=1.5.1,<2`, so a future 2.0 release cannot reach `@v1` users unannounced.
+installs `pytest-gremlins>=1.14.0,<2`, so a future 2.0 release cannot reach `@v1` users unannounced.
+
+## Supported pytest-gremlins versions
+
+The action supports `pytest-gremlins>=1.14.0,<2`. 1.14.0 is the first release that supports every documented path:
+1.5.1 was the first to write the JSON report and every field the action requires, but only 1.14.0 writes a report
+for a run with zero gremlins, which the action needs to pass without a score instead of failing on a missing report. By default the action installs that range. With
+`skip-install: 'true'` it checks the pytest-gremlins that `command-prefix` runs and fails, naming the installed and
+required versions, when it is older than 1.14.0 or missing. A version at or above 2 logs a warning that the action is untested with that major version and the run continues. A passing check prints the version it found.
 
 ## Outputs
 
@@ -94,7 +104,7 @@ installs `pytest-gremlins>=1.5.1,<2`, so a future 2.0 release cannot reach `@v1`
 ## Failure modes
 
 The action never reports a score it could not compute. A run fails, with an `::error::` that names the likely
-causes (pytest-gremlins older than 1.5.1, `--gremlin-report` without `json`, a crash, or a baseline that was not
+causes (pytest-gremlins older than 1.14.0, `--gremlin-report` without `json`, a crash, or a baseline that was not
 green), and leaves the ratchet file untouched when:
 
 - `coverage/gremlins/gremlins.json` is missing or empty.
