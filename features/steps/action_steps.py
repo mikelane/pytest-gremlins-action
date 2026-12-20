@@ -17,13 +17,14 @@ import time
 
 from behave import given, when, then
 
+from _helpers import CACHE_DIR_NAME
+
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 _FIXTURE_INCLUDES = ('mathlib.py', 'pyproject.toml', 'tests')
-_CACHE_DIR_NAME = '.gremlins_cache'
 
 # Allowlist of environment keys passed to the pytest subprocess.
 # Avoids leaking CI secrets (GITHUB_TOKEN, AWS_*, etc.) into the child process.
@@ -38,7 +39,7 @@ _SUBPROCESS_ENV_KEYS = {
 
 def _cache_dir(context):
     """Return the expected IncrementalCache directory path for the current scenario."""
-    return os.path.join(context.fixture_dir, _CACHE_DIR_NAME)
+    return os.path.join(context.fixture_dir, CACHE_DIR_NAME)
 
 
 def _copy_fixture(context):
@@ -156,7 +157,7 @@ def step_cold_run_populated_cache(context):
     context.cold_elapsed = elapsed
     assert returncode == 0, f'Cold run failed (exit {returncode}):\n{output}'
     assert os.path.isdir(_cache_dir(context)), (
-        f'Cold run did not create {_CACHE_DIR_NAME} at {_cache_dir(context)}'
+        f'Cold run did not create {CACHE_DIR_NAME} at {_cache_dir(context)}'
     )
 
 
@@ -282,14 +283,14 @@ def step_exits_nonzero(context):
 def step_cache_dir_present(context):
     cache = _cache_dir(context)
     assert os.path.isdir(cache), (
-        f'Expected {_CACHE_DIR_NAME} to exist at {cache} but it was absent.'
+        f'Expected {CACHE_DIR_NAME} to exist at {cache} but it was absent.'
     )
     # An empty cache directory is as useless as no cache at all — the warm-run
     # scenario depends on entries being present.  Assert at least one entry was
     # written so this step proves real work was cached, not just that mkdir ran.
     entries = list(os.scandir(cache))
     assert entries, (
-        f'Expected {_CACHE_DIR_NAME} to contain at least one entry but it was empty: {cache}'
+        f'Expected {CACHE_DIR_NAME} to contain at least one entry but it was empty: {cache}'
     )
 
 
@@ -316,5 +317,5 @@ def step_log_no_parallel(context):
 @then('the IncrementalCache directory is absent after the run')
 def step_cache_dir_absent(context):
     assert not os.path.exists(_cache_dir(context)), (
-        f'Expected {_CACHE_DIR_NAME} to be absent at {_cache_dir(context)} but it was present.'
+        f'Expected {CACHE_DIR_NAME} to be absent at {_cache_dir(context)} but it was present.'
     )

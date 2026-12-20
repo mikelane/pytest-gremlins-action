@@ -6,7 +6,7 @@ and no GitHub Actions runtime.
 import os
 import re
 
-from _helpers import _CACHE_DIR_NAME
+from _helpers import CACHE_DIR_NAME, plugin_cache_dir_name
 from behave import given, then, when
 from behave.runner import Context
 
@@ -69,8 +69,17 @@ def step_read_step(context: Context, step_name: str) -> None:
 @then('its cached path is the directory pytest-gremlins writes its cache to')
 def step_cached_path(context: Context) -> None:
     cached_path = _step_field_value(context.step_text, 'path').strip('\'"').rstrip('/')
-    assert cached_path == _CACHE_DIR_NAME, (
-        f'{context.step_name!r} caches {cached_path!r}, but the plugin writes {_CACHE_DIR_NAME!r}'
+    written_by_plugin = plugin_cache_dir_name(context.fixture_src, context.tmpdir)
+    assert cached_path == written_by_plugin, (
+        f'{context.step_name!r} caches {cached_path!r}, but the plugin writes {written_by_plugin!r}'
+    )
+
+
+@then('the cache directory name the scenarios expect is the one pytest-gremlins creates')
+def step_expected_name_is_plugin_name(context: Context) -> None:
+    written_by_plugin = plugin_cache_dir_name(context.fixture_src, context.tmpdir)
+    assert CACHE_DIR_NAME == written_by_plugin, (
+        f'scenarios expect {CACHE_DIR_NAME!r}, but the plugin writes {written_by_plugin!r}'
     )
 
 

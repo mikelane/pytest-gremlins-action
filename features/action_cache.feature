@@ -11,6 +11,9 @@ Feature: The action caches the directory pytest-gremlins writes and pins a compa
     When I read the "Save gremlins cache" step
     Then its cached path is the directory pytest-gremlins writes its cache to
 
+  Scenario: The directory name the scenarios expect is the one the plugin creates
+    Then the cache directory name the scenarios expect is the one pytest-gremlins creates
+
   Scenario: The install requirement has an upper bound below the next major version
     When I read the "Install pytest-gremlins" step
     Then it installs "pytest-gremlins>=1.5.1,<2"
