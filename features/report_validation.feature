@@ -8,7 +8,7 @@ Feature: The action never turns a missing or unevaluated report into a passing s
     When the action parses the report and ratchets
     Then the parse step fails and the ratchet step never runs
     And the log has an error naming "gremlins.json not found"
-    And the log has an error naming "pytest-gremlins < 1.5.1"
+    And the log has an error naming the minimum pytest-gremlins version
     And the log has an error naming "--gremlin-report"
     And no step outputs are written
     And the ratchet file still holds 80

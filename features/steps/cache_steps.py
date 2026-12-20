@@ -83,14 +83,6 @@ def step_expected_name_is_plugin_name(context: Context) -> None:
     )
 
 
-@then('it installs "{requirement}"')
-def step_installs(context: Context, requirement: str) -> None:
-    run_command = _step_field_value(context.step_text, 'run')
-    assert f'"{requirement}"' in run_command, (
-        f'{context.step_name!r} run command {run_command!r} does not install {requirement!r}'
-    )
-
-
 @then('its key hashes files with hashFiles')
 def step_key_uses_hashfiles(context: Context) -> None:
     key = _step_field_value(context.step_text, 'key')

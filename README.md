@@ -64,6 +64,8 @@ jobs:
 | `targets` | `''` | Source paths to mutate |
 | `extra-args` | `''` | Additional pytest arguments |
 | `ratchet-file` | `'.gremlins-score'` | Score threshold file |
+| `command-prefix` | `''` | Command prefix for pytest, such as `uv run` or `poetry run` |
+| `skip-install` | `'false'` | Skip installing pytest-gremlins because your environment provides it. The run fails if the installed version is older than the minimum below |
 | `pr-comment` | `'true'` | Post PR comment |
 
 ## Caching
@@ -76,6 +78,13 @@ any earlier key.
 Releases before v1.2.1 cached `.gremlin-cache.db`, a file pytest-gremlins never writes, so the cache was never
 warmed and every run started cold. The first run after upgrading rebuilds the cache once. The action also now
 installs `pytest-gremlins>=1.5.1,<2`, so a future 2.0 release cannot reach `@v1` users unannounced.
+
+## Supported pytest-gremlins versions
+
+The action supports `pytest-gremlins>=1.5.1,<2`. 1.5.1 is the first release that writes every report field the
+action requires (the JSON report was wired in at that release). By default the action installs that range. With
+`skip-install: 'true'` it checks the pytest-gremlins that `command-prefix` runs and fails, naming the installed and
+required versions, when it is older than 1.5.1 or missing.
 
 ## Outputs
 

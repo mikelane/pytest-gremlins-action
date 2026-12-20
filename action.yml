@@ -40,7 +40,7 @@ inputs:
     required: false
     default: ''
   skip-install:
-    description: 'Skip pip install of pytest-gremlins (set true when your environment already provides it)'
+    description: 'Skip pip install of pytest-gremlins (set true when your environment already provides it). The action then fails if the installed version is older than the supported minimum'
     required: false
     default: 'false'
   pr-comment:
@@ -99,7 +99,14 @@ runs:
     - name: Install pytest-gremlins
       if: inputs.skip-install != 'true'
       shell: bash
-      run: pip install "pytest-gremlins>=1.5.1,<2"
+      run: ${{ github.action_path }}/scripts/install-pytest-gremlins.sh
+
+    - name: Check the installed pytest-gremlins
+      if: inputs.skip-install == 'true'
+      shell: bash
+      env:
+        INPUT_COMMAND_PREFIX: ${{ inputs.command-prefix }}
+      run: ${{ github.action_path }}/scripts/check-installed-version.sh
 
     - name: Run mutation testing
       shell: bash

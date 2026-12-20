@@ -5,8 +5,10 @@ REPORT="coverage/gremlins/gremlins.json"
 
 # shellcheck source=scripts/report-eligibility.sh
 source "$(dirname "${BASH_SOURCE[0]}")/report-eligibility.sh"
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/pytest-gremlins-requirement.env"
 
-LIKELY_CAUSES="Likely causes: pytest-gremlins < 1.5.1 (no JSON report), --gremlin-report was not passed with the json format, \
+LIKELY_CAUSES="Likely causes: pytest-gremlins < ${PYTEST_GREMLINS_MINIMUM} (no JSON report), --gremlin-report was not passed with the json format, \
 pytest-gremlins crashed before writing the report, or the baseline test run was not green."
 
 fail() {
