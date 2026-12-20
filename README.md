@@ -57,7 +57,7 @@ jobs:
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `python-version` | `'3.12'` | Python version |
+| `python-version` | `'3.12'` | **Deprecated, does nothing.** The action never installs a Python; set one up with `actions/setup-python`. Setting it to anything but the default logs a warning |
 | `parallel` | `'true'` | Enable parallel mutation testing |
 | `workers` | `''` | Worker count (empty = all cores) |
 | `cache` | `'true'` | Enable incremental cache |

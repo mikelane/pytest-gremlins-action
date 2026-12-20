@@ -8,7 +8,7 @@ branding:
 
 inputs:
   python-version:
-    description: 'Python version for actions/setup-python'
+    description: 'Deprecated, and it does nothing: the action does not install or select a Python. Set one up with actions/setup-python instead. Kept so existing workflows still run.'
     required: false
     default: '3.12'
   parallel:
@@ -89,6 +89,12 @@ runs:
         key: gremlins-${{ hashFiles('src/**/*.py', 'tests/**/*.py', 'pyproject.toml') }}
         restore-keys: |
           gremlins-
+
+    - name: Warn about deprecated inputs
+      shell: bash
+      env:
+        INPUT_PYTHON_VERSION: ${{ inputs.python-version }}
+      run: ${{ github.action_path }}/scripts/warn-deprecated-inputs.sh
 
     - name: Install pytest-gremlins
       if: inputs.skip-install != 'true'
