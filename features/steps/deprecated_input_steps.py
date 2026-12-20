@@ -6,19 +6,18 @@ the way the action.yml step passes it, and its stdout is inspected for workflow 
 import os
 import re
 import subprocess
-from pathlib import Path
 
+from _helpers import ACTION_YML, REPO_ROOT, SCRIPTS_DIR
 from behave import then, when
 from behave.runner import Context
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_SCRIPT = _REPO_ROOT / 'scripts' / 'warn-deprecated-inputs.sh'
-_README = _REPO_ROOT / 'README.md'
+_SCRIPT = SCRIPTS_DIR / 'warn-deprecated-inputs.sh'
+_README = REPO_ROOT / 'README.md'
 _WARNING_PREFIX = '::warning::'
 
 
 def _read_action_text() -> str:
-    return (_REPO_ROOT / 'action.yml').read_text(encoding='utf-8')
+    return ACTION_YML.read_text(encoding='utf-8')
 
 
 def _input_block(input_name: str) -> str:

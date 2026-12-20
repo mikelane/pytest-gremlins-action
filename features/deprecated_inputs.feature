@@ -13,7 +13,9 @@ Feature: The deprecated python-version input warns only when a caller sets it
 
   Scenario: The deprecation check runs before the install step
     When I read the "Warn about deprecated inputs" step
-    Then it runs before the "Install pytest-gremlins" step
+    Then it runs the "warn-deprecated-inputs.sh" script
+    And its environment maps "INPUT_PYTHON_VERSION" to "inputs.python-version"
+    And it runs before the "Install pytest-gremlins" step
 
   Scenario: A caller that leaves the input at its default sees no warning
     When the deprecation check runs with python-version set to the default declared in action.yml

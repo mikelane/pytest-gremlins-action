@@ -3,17 +3,12 @@
 action.yml is read as text and split into steps, so these scenarios need no YAML parser
 and no GitHub Actions runtime.
 """
-import os
 import re
 
-from _helpers import CACHE_DIR_NAME, plugin_cache_dir_name
+from _helpers import ACTION_YML, CACHE_DIR_NAME, plugin_cache_dir_name
 from behave import given, then, when
 from behave.runner import Context
 
-_ACTION_YML_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'action.yml',
-)
 _STEP_START = re.compile(r'^    - name: (?P<name>.+)$', re.MULTILINE)
 _RESTORE_STEP = 'Restore gremlins cache'
 _USES_LINE = re.compile(r'^\s*(?:- )?uses:\s*(?P<reference>\S+)', re.MULTILINE)
@@ -23,8 +18,7 @@ _RELEASE_COMMENT = re.compile(r'#\s*(?P<release>v\d+\.\d+\.\d+)\s*$')
 
 def _read_steps_by_name() -> dict[str, str]:
     """Split action.yml into a mapping of step name to that step's raw text."""
-    with open(_ACTION_YML_PATH, encoding='utf-8') as action_file:
-        text = action_file.read()
+    text = ACTION_YML.read_text(encoding='utf-8')
     starts = list(_STEP_START.finditer(text))
     steps = {}
     for index, start in enumerate(starts):
@@ -35,13 +29,17 @@ def _read_steps_by_name() -> dict[str, str]:
 
 def _step_names_in_order() -> list[str]:
     """Return the step names in action.yml in the order they run."""
-    with open(_ACTION_YML_PATH, encoding='utf-8') as action_file:
-        return [name.strip() for name in _STEP_START.findall(action_file.read())]
+    return [name.strip() for name in _STEP_START.findall(ACTION_YML.read_text(encoding='utf-8'))]
+
+
+def _unquoted(value: str) -> str:
+    """Return the value without the single or double quotes YAML allows around it."""
+    return value.strip('\'"')
 
 
 def _unpinned_uses_references(workflow_text: str) -> list[str]:
     """Return every remote ``uses:`` reference in the text that is not a full commit SHA."""
-    references = [match.group('reference') for match in _USES_LINE.finditer(workflow_text)]
+    references = [_unquoted(match.group('reference')) for match in _USES_LINE.finditer(workflow_text)]
     remote_references = [reference for reference in references if not reference.startswith('./')]
     return [reference for reference in remote_references if not _FULL_COMMIT_SHA_REFERENCE.match(reference)]
 
@@ -69,7 +67,7 @@ def step_read_step(context: Context, step_name: str) -> None:
 @then('its cached path is the directory pytest-gremlins writes its cache to')
 def step_cached_path(context: Context) -> None:
     cached_path = _step_field_value(context.step_text, 'path').strip('\'"').rstrip('/')
-    written_by_plugin = plugin_cache_dir_name(context.fixture_src, context.tmpdir)
+    written_by_plugin = plugin_cache_dir_name()
     assert cached_path == written_by_plugin, (
         f'{context.step_name!r} caches {cached_path!r}, but the plugin writes {written_by_plugin!r}'
     )
@@ -77,7 +75,7 @@ def step_cached_path(context: Context) -> None:
 
 @then('the cache directory name the scenarios expect is the one pytest-gremlins creates')
 def step_expected_name_is_plugin_name(context: Context) -> None:
-    written_by_plugin = plugin_cache_dir_name(context.fixture_src, context.tmpdir)
+    written_by_plugin = plugin_cache_dir_name()
     assert CACHE_DIR_NAME == written_by_plugin, (
         f'scenarios expect {CACHE_DIR_NAME!r}, but the plugin writes {written_by_plugin!r}'
     )
@@ -109,6 +107,33 @@ def step_restore_keys(context: Context) -> None:
     )
 
 
+_ACTION_PATH_SCRIPTS = '${{ github.action_path }}/scripts/'
+
+
+def _step_environment(step_text: str) -> dict[str, str]:
+    """Return the name-to-value mapping of a step's env block, or an empty mapping when it has none."""
+    block = re.search(r'^      env:\n(?P<entries>(?:        .*\n?)+)', step_text, re.MULTILINE)
+    entries = re.findall(r'^        (\w+): (.+)$', block.group('entries'), re.MULTILINE) if block else []
+    return {name: value.strip() for name, value in entries}
+
+
+@then('it runs the "{script}" script')
+def step_runs_script(context: Context, script: str) -> None:
+    run_command = _step_field_value(context.step_text, 'run')
+    assert run_command == f'{_ACTION_PATH_SCRIPTS}{script}', (
+        f'{context.step_name!r} runs {run_command!r}, not {_ACTION_PATH_SCRIPTS}{script}'
+    )
+
+
+@then('its environment maps "{variable}" to "{input_name}"')
+def step_environment_maps(context: Context, variable: str, input_name: str) -> None:
+    environment = _step_environment(context.step_text)
+    expected = f'${{{{ {input_name} }}}}'
+    assert environment.get(variable) == expected, (
+        f'{context.step_name!r} maps {variable} to {environment.get(variable)!r}, not {expected!r}; env is {environment}'
+    )
+
+
 @then('its condition includes "{expression}"')
 def step_condition_includes(context: Context, expression: str) -> None:
     condition = _step_field_value(context.step_text, 'if')
@@ -134,7 +159,7 @@ def step_runs_before(context: Context, later_step: str) -> None:
 def _uses_reference(step_text: str) -> str:
     """Return the ``action@ref`` token of a step's uses field, without any trailing comment."""
     value = _step_field_value(step_text, 'uses')
-    return value.split()[0] if value else ''
+    return _unquoted(value.split()[0]) if value else ''
 
 
 @then('it uses the action "{action}"')
@@ -161,8 +186,7 @@ def step_reference_names_release(context: Context, major: str) -> None:
 
 @then('no uses reference in action.yml is unpinned')
 def step_no_unpinned_references(context: Context) -> None:
-    with open(_ACTION_YML_PATH, encoding='utf-8') as action_file:
-        unpinned = _unpinned_uses_references(action_file.read())
+    unpinned = _unpinned_uses_references(ACTION_YML.read_text(encoding='utf-8'))
     assert not unpinned, f'action.yml has uses references not pinned to a full commit SHA: {unpinned}'
 
 
@@ -171,10 +195,12 @@ def step_workflow_text(context: Context, text: str) -> None:
     context.workflow_text = text
 
 
-@then('{count:d} unpinned uses reference is found')
+@then('the number of unpinned uses references found is {count:d}')
 def step_unpinned_count(context: Context, count: int) -> None:
     unpinned = _unpinned_uses_references(context.workflow_text)
-    assert len(unpinned) == count, f'expected {count} unpinned references in {context.workflow_text!r}, found {unpinned}'
+    assert len(unpinned) == count, (
+        f'expected {count} unpinned references in {context.workflow_text!r}, found {unpinned}'
+    )
 
 
 @then("its key is the restore step's cache-primary-key output")

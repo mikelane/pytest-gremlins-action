@@ -3,22 +3,28 @@
 These are pure infrastructure utilities — no behave imports, no context coupling.
 Keeping them here lets action_steps.py stay focused on step definitions only.
 """
+import functools
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS_DIR = REPO_ROOT / 'scripts'
+ACTION_YML = REPO_ROOT / 'action.yml'
+_FIXTURE_SOURCE = REPO_ROOT / 'spike-fixture'
+
 _FIXTURE_INCLUDES = ('mathlib.py', 'pyproject.toml', 'tests')
 CACHE_DIR_NAME = '.gremlins_cache'
 _CACHE_DATABASE_NAME = 'results.db'
-_plugin_cache_dir_names: list[str] = []
 
 # Allowlist of environment keys passed to the pytest subprocess.
 # Avoids leaking CI secrets (GITHUB_TOKEN, AWS_*, etc.) into the child process.
@@ -35,30 +41,24 @@ _SUBPROCESS_ENV_KEYS = {
 # Public helpers
 # ---------------------------------------------------------------------------
 
-def cache_dir(fixture_dir):
-    """Return the expected IncrementalCache directory path for fixture_dir."""
-    return os.path.join(fixture_dir, CACHE_DIR_NAME)
-
-
-def plugin_cache_dir_name(fixture_src, tmpdir):
+@functools.cache
+def plugin_cache_dir_name() -> str:
     """Return the name of the directory the installed pytest-gremlins creates for its incremental cache.
 
-    Observed, not read from source: a --gremlin-cache run against a copy of the fixture is made once and
-    the directory holding the cache database is found in the fixture copy afterwards. The answer is kept
-    for the rest of the run because it cannot change while the same plugin is installed.
+    Observed, not read from source: a --gremlin-cache run against a scratch copy of the fixture is made once
+    and the directory holding the cache database is found in the copy afterwards. The answer is cached for
+    the rest of the run because it cannot change while the same plugin is installed.
     """
-    if not _plugin_cache_dir_names:
-        scratch = tempfile.mkdtemp(dir=tmpdir)
-        fixture_dir = copy_fixture(fixture_src, scratch)
+    with tempfile.TemporaryDirectory(prefix='pga-bdd-cache-name-') as scratch:
+        fixture_dir = copy_fixture(str(_FIXTURE_SOURCE), scratch)
         output, returncode, _ = run_pytest_gremlins(fixture_dir, extra_args=['--gremlin-cache'])
         assert returncode == 0, f'--gremlin-cache run failed (exit {returncode}):\n{output}'
         created = sorted(
             entry.name for entry in os.scandir(fixture_dir)
             if entry.is_dir() and os.path.exists(os.path.join(entry.path, _CACHE_DATABASE_NAME))
         )
-        assert len(created) == 1, f'expected one directory holding {_CACHE_DATABASE_NAME}, found {created}'
-        _plugin_cache_dir_names.append(created[0])
-    return _plugin_cache_dir_names[0]
+    assert len(created) == 1, f'expected one directory holding {_CACHE_DATABASE_NAME}, found {created}'
+    return created[0]
 
 
 def copy_fixture(fixture_src, tmpdir):

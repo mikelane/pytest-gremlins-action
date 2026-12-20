@@ -34,8 +34,10 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
     Then every minimum version the README and CLAUDE.md cite is the minimum
 
   Scenario: The installed version is checked when the install is skipped
-    When I read the "Check the installed pytest-gremlins" step
+    When I read the "Check the installed pytest-gremlins version" step
     Then its condition includes "inputs.skip-install == 'true'"
+    And it runs the "check-installed-version.sh" script
+    And its environment maps "INPUT_COMMAND_PREFIX" to "inputs.command-prefix"
     And it runs before the "Run mutation testing" step
 
   Scenario Outline: The installed version is compared with the minimum in the environment the command runs in

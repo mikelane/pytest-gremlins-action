@@ -101,7 +101,7 @@ runs:
       shell: bash
       run: ${{ github.action_path }}/scripts/install-pytest-gremlins.sh
 
-    - name: Check the installed pytest-gremlins
+    - name: Check the installed pytest-gremlins version
       if: inputs.skip-install == 'true'
       shell: bash
       env:

@@ -11,13 +11,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _helpers import ACTION_YML, REPO_ROOT, SCRIPTS_DIR
 from behave import given, then, when
 from behave.runner import Context
 from packaging.version import Version
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = REPO_ROOT / 'scripts'
-REQUIREMENT_FILE = SCRIPTS / 'pytest-gremlins-requirement.env'
+REQUIREMENT_FILE = SCRIPTS_DIR / 'pytest-gremlins-requirement.env'
 FIELD_RELEASES_FILE = REPO_ROOT / 'features' / 'report_field_releases.json'
 DOCUMENTS_CITING_MINIMUM = ('README.md', 'CLAUDE.md')
 
@@ -43,7 +42,7 @@ def _minimum() -> str:
 
 
 def _script_texts() -> dict[Path, str]:
-    return {path: path.read_text(encoding='utf-8') for path in sorted(SCRIPTS.glob('*.sh'))}
+    return {path: path.read_text(encoding='utf-8') for path in sorted(SCRIPTS_DIR.glob('*.sh'))}
 
 
 def _fields_read_by_scripts() -> set[str]:
@@ -66,14 +65,9 @@ def _field_releases() -> dict[str, dict]:
 @then('no script or action.yml repeats the minimum version as a literal')
 def step_minimum_written_once(context: Context) -> None:
     literal = re.compile(rf'(?<![\d.]){re.escape(_minimum())}(?![\d.])')
-    files = [*SCRIPTS.glob('*.sh'), *SCRIPTS.glob('*.py'), REPO_ROOT / 'action.yml']
+    files = [*SCRIPTS_DIR.glob('*.sh'), *SCRIPTS_DIR.glob('*.py'), ACTION_YML]
     repeats = [path.name for path in files if literal.search(path.read_text(encoding='utf-8'))]
     assert not repeats, f'{_minimum()} is written as a literal in {repeats}; read it from {REQUIREMENT_FILE.name}'
-
-
-@then('it runs the "{script}" script')
-def step_runs_script(context: Context, script: str) -> None:
-    assert f'/scripts/{script}' in context.step_text, f'{context.step_name!r} does not run {script}:\n{context.step_text}'
 
 
 _STUB_PIP = '''#!/usr/bin/env bash
@@ -91,7 +85,7 @@ def step_install_with_stub_pip(context: Context) -> None:
     capture = Path(context.tmpdir) / 'pip-arguments'
     env = {**os.environ, 'PATH': f'{bin_dir}{os.pathsep}{os.environ["PATH"]}', 'PIP_CAPTURE': str(capture)}
     completed = subprocess.run(
-        ['bash', str(SCRIPTS / 'install-pytest-gremlins.sh')], cwd=context.tmpdir,
+        ['bash', str(SCRIPTS_DIR / 'install-pytest-gremlins.sh')], cwd=context.tmpdir,
         capture_output=True, text=True, env=env, check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -185,7 +179,7 @@ def step_not_installed(context: Context) -> None:
 def step_run_version_check(context: Context) -> None:
     env = {**os.environ, 'INPUT_COMMAND_PREFIX': context.command_prefix}
     context.completed = subprocess.run(
-        ['bash', str(SCRIPTS / 'check-installed-version.sh')], cwd=context.tmpdir,
+        ['bash', str(SCRIPTS_DIR / 'check-installed-version.sh')], cwd=context.tmpdir,
         capture_output=True, text=True, env=env, check=False,
     )
     context.log = context.completed.stdout + context.completed.stderr

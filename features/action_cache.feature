@@ -55,7 +55,7 @@ Feature: The action caches the directory pytest-gremlins writes and pins a compa
 
   Scenario Outline: A uses reference counts as pinned only when it is a full 40-character commit SHA
     Given the workflow text "<text>"
-    Then <count> unpinned uses reference is found
+    Then the number of unpinned uses references found is <count>
 
     Examples:
       | text                                                                    | count |
@@ -68,8 +68,11 @@ Feature: The action caches the directory pytest-gremlins writes and pins a compa
       | - uses: actions/cache/save@0057852BFAA89A56745CBA8C7296529D2FC39830     | 1     |
       | - uses: actions/cache/save                                              | 1     |
       | - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830     | 0     |
-      | - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0 | 0 |
+      | - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0 | 0     |
       | uses: ./                                                                | 0     |
+      | uses: './local-action'                                                  | 0     |
+      | uses: 'actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830'          | 0     |
+      | uses: 'actions/cache@v4'                                                | 1     |
       | - run: echo uses actions/cache@v4                                       | 0     |
 
   Scenario: The restore step runs before the mutation run
