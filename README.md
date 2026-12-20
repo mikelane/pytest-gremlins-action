@@ -77,14 +77,15 @@ any earlier key.
 
 Releases before v1.2.1 cached `.gremlin-cache.db`, a file pytest-gremlins never writes, so the cache was never
 warmed and every run started cold. The first run after upgrading rebuilds the cache once. The action also now
-installs `pytest-gremlins>=1.5.1,<2`, so a future 2.0 release cannot reach `@v1` users unannounced.
+installs `pytest-gremlins>=1.14.0,<2`, so a future 2.0 release cannot reach `@v1` users unannounced.
 
 ## Supported pytest-gremlins versions
 
-The action supports `pytest-gremlins>=1.5.1,<2`. 1.5.1 is the first release that writes every report field the
-action requires (the JSON report was wired in at that release). By default the action installs that range. With
+The action supports `pytest-gremlins>=1.14.0,<2`. 1.14.0 is the first release that supports every documented path:
+1.5.1 was the first to write the JSON report and every field the action requires, but only 1.14.0 writes a report
+for a run with zero gremlins, which the action needs to pass without a score instead of failing on a missing report. By default the action installs that range. With
 `skip-install: 'true'` it checks the pytest-gremlins that `command-prefix` runs and fails, naming the installed and
-required versions, when it is older than 1.5.1 or missing.
+required versions, when it is older than 1.14.0 or missing.
 
 ## Outputs
 
@@ -103,7 +104,7 @@ required versions, when it is older than 1.5.1 or missing.
 ## Failure modes
 
 The action never reports a score it could not compute. A run fails, with an `::error::` that names the likely
-causes (pytest-gremlins older than 1.5.1, `--gremlin-report` without `json`, a crash, or a baseline that was not
+causes (pytest-gremlins older than 1.14.0, `--gremlin-report` without `json`, a crash, or a baseline that was not
 green), and leaves the ratchet file untouched when:
 
 - `coverage/gremlins/gremlins.json` is missing or empty.

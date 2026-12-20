@@ -18,8 +18,8 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
   Scenario: Every report field the scripts read is mapped to the release that first writes it
     Then every report field the scripts read is mapped to a first release
 
-  Scenario: The minimum is the first release that writes every required field
-    Then the minimum is the newest first release among the required report fields
+  Scenario: The minimum is the newest first release among the required fields and behaviors
+    Then the minimum is the newest first release among the required report fields and behaviors
 
   Scenario: No required report field is waiting on an unreleased pytest-gremlins
     Then no required report field is unreleased
@@ -47,10 +47,11 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
       | installed | outcome   |
       | 1.4.0     | fails     |
       | 1.5.0     | fails     |
-      | 1.5.1b0   | fails     |
-      | 1.5.1     | passes    |
-      | 1.5.1.post1 | passes  |
-      | 1.6.0b0   | passes    |
+            | 1.5.1     | fails     |
+      | 1.13.2    | fails     |
+      | 1.14.0b0  | fails     |
+      | 1.14.0    | passes    |
+      | 1.14.0.post1 | passes |
       | 1.16.1    | passes    |
       | 2.0.0     | passes    |
 

@@ -118,13 +118,13 @@ def step_fields_mapped(context: Context) -> None:
     )
 
 
-@then('the minimum is the newest first release among the required report fields')
+@then('the minimum is the newest first release among the required report fields and behaviors')
 def step_minimum_matches_required_fields(context: Context) -> None:
     required = {name: Version(entry['first_release']) for name, entry in _field_releases().items()
                 if entry['required'] and entry['first_release']}
     newest = max(required.values())
     assert Version(_minimum()) == newest, (
-        f'the minimum is {_minimum()}, but the newest first release among required fields is {newest}: {required}'
+        f'the minimum is {_minimum()}, but the newest first release among required fields and behaviors is {newest}: {required}'
     )
 
 

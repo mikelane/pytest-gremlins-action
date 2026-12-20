@@ -11,5 +11,6 @@
   "results.line_number": {"first_release": "1.5.1", "required": false},
   "results.operator": {"first_release": "1.5.1", "required": false},
   "results.description": {"first_release": "1.5.1", "required": false},
-  "results.status": {"first_release": "1.5.1", "required": false}
+  "results.status": {"first_release": "1.5.1", "required": false},
+  "behavior.report_written_for_zero_gremlins": {"first_release": "1.14.0", "required": true}
 }
