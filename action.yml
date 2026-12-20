@@ -8,9 +8,9 @@ branding:
 
 inputs:
   python-version:
-    description: 'Deprecated, and it does nothing: the action does not install or select a Python. Set one up with actions/setup-python instead. Kept so existing workflows still run.'
+    description: 'Deprecated, it does nothing, and it will be removed in v2: the action does not install or select a Python. Set one up with actions/setup-python instead. Kept so existing workflows still run.'
     required: false
-    default: '3.12'
+    default: ''
   parallel:
     description: 'Enable gremlins parallel execution (--gremlin-parallel)'
     required: false

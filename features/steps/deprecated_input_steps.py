@@ -3,11 +3,10 @@
 scripts/warn-deprecated-inputs.sh is run directly with the input passed in its environment variable,
 the way the action.yml step passes it, and its stdout is inspected for workflow commands.
 """
-import os
 import re
 import subprocess
 
-from _helpers import ACTION_YML, REPO_ROOT, SCRIPTS_DIR
+from _helpers import ACTION_YML, REPO_ROOT, SCRIPTS_DIR, subprocess_env
 from behave import then, when
 from behave.runner import Context
 
@@ -50,11 +49,12 @@ def step_description_unused(context: Context) -> None:
     )
 
 
-def _run_deprecation_check(context: Context, python_version: str) -> None:
-    env = {**os.environ, 'INPUT_PYTHON_VERSION': python_version}
+def _run_deprecation_check(context: Context, python_version: str | None) -> None:
+    env = subprocess_env() if python_version is None else subprocess_env(INPUT_PYTHON_VERSION=python_version)
     context.completed = subprocess.run(
         ['bash', str(_SCRIPT)], cwd=context.tmpdir, capture_output=True, text=True, env=env, check=False,
     )
+    context.log = context.completed.stdout + context.completed.stderr
     context.warnings = [line for line in context.completed.stdout.splitlines() if line.startswith(_WARNING_PREFIX)]
 
 
@@ -63,14 +63,49 @@ def step_check_with_default(context: Context) -> None:
     _run_deprecation_check(context, _declared_field(_input_block('python-version'), 'default'))
 
 
-@when('the deprecation check runs with python-version unset')
+@when('the deprecation check runs with python-version set to an empty string')
 def step_check_with_empty_value(context: Context) -> None:
     _run_deprecation_check(context, '')
+
+
+@when('the deprecation check runs with python-version unset')
+def step_check_with_unset_variable(context: Context) -> None:
+    _run_deprecation_check(context, None)
 
 
 @when('the deprecation check runs with python-version set to "{value}"')
 def step_check_with_value(context: Context, value: str) -> None:
     _run_deprecation_check(context, value)
+
+
+@when('the deprecation check runs with a python-version of "{value}" followed by a line "{line}"')
+def step_check_with_multiline_value(context: Context, value: str, line: str) -> None:
+    _run_deprecation_check(context, f'{value}\n{line}')
+
+
+@then('the declared default of the "{input_name}" input is empty')
+def step_declared_default_empty(context: Context, input_name: str) -> None:
+    default = _declared_field(_input_block(input_name), 'default')
+    assert default == '', f'the default of {input_name!r} is {default!r}, not empty'
+
+
+@then('the description says the input will be removed in v2')
+def step_description_removal(context: Context) -> None:
+    assert 'will be removed in v2' in context.description, (
+        f'description {context.description!r} does not say the input will be removed in v2'
+    )
+
+
+@then('the log has exactly one workflow command')
+def step_one_workflow_command(context: Context) -> None:
+    commands = [line for line in context.log.splitlines() if line.startswith('::')]
+    assert len(commands) == 1, f'expected one workflow command, got {commands}'
+
+
+@then('no line of the log starts with "{prefix}"')
+def step_no_line_starts_with(context: Context, prefix: str) -> None:
+    offending = [line for line in context.log.splitlines() if line.startswith(prefix)]
+    assert not offending, f'lines start with {prefix!r}: {offending}'
 
 
 @then('the check succeeds')
@@ -96,3 +131,4 @@ def step_warning_names(context: Context, text: str) -> None:
 def step_readme_deprecated(context: Context) -> None:
     rows = [line for line in _README.read_text(encoding='utf-8').splitlines() if line.startswith('| `python-version`')]
     assert rows and 'deprecated' in rows[0].lower(), f'README python-version row {rows} does not say deprecated'
+    assert 'removed in v2' in rows[0], f'README python-version row {rows} does not say it will be removed in v2'
