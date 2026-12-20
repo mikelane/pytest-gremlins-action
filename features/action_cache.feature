@@ -39,13 +39,39 @@ Feature: The action caches the directory pytest-gremlins writes and pins a compa
     When I read the "Restore gremlins cache" step
     Then its condition includes "inputs.cache == 'true'"
 
-  Scenario: The restore step uses actions/cache/restore@v4
+  Scenario: The restore step uses actions/cache/restore pinned to a commit
     When I read the "Restore gremlins cache" step
-    Then it uses "actions/cache/restore@v4"
+    Then it uses the action "actions/cache/restore"
+    And its reference is pinned to a full commit SHA
+    And its reference names a v4 release in a trailing comment
 
-  Scenario: The save step uses actions/cache/save@v4
+  Scenario: The save step uses actions/cache/save pinned to a commit
     When I read the "Save gremlins cache" step
-    Then it uses "actions/cache/save@v4"
+    Then it uses the action "actions/cache/save"
+    And its reference is pinned to a full commit SHA
+    And its reference names a v4 release in a trailing comment
+
+  Scenario: Every uses reference in action.yml is pinned to a full commit SHA
+    Then no uses reference in action.yml is unpinned
+
+  Scenario Outline: A uses reference counts as pinned only when it is a full 40-character commit SHA
+    Given the workflow text "<text>"
+    Then <count> unpinned uses reference is found
+
+    Examples:
+      | text                                                                    | count |
+      | - uses: actions/cache/save@v4                                           | 1     |
+      | - uses: actions/cache/save@v4.3.0                                       | 1     |
+      | - uses: actions/cache/save@main                                         | 1     |
+      | - uses: actions/cache/save@0057852                                      | 1     |
+      | - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc3983      | 1     |
+      | - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc398300    | 1     |
+      | - uses: actions/cache/save@0057852BFAA89A56745CBA8C7296529D2FC39830     | 1     |
+      | - uses: actions/cache/save                                              | 1     |
+      | - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830     | 0     |
+      | - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0 | 0 |
+      | uses: ./                                                                | 0     |
+      | - run: echo uses actions/cache@v4                                       | 0     |
 
   Scenario: The restore step runs before the mutation run
     When I read the "Restore gremlins cache" step

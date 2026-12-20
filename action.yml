@@ -83,7 +83,7 @@ runs:
     - name: Restore gremlins cache
       if: inputs.cache == 'true'
       id: cache-restore
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .gremlins_cache/
         key: gremlins-${{ hashFiles('src/**/*.py', 'tests/**/*.py', 'pyproject.toml') }}
@@ -140,7 +140,7 @@ runs:
 
     - name: Save gremlins cache
       if: always() && inputs.cache == 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: .gremlins_cache/
         key: ${{ steps.cache-restore.outputs.cache-primary-key }}

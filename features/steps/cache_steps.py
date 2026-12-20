@@ -16,6 +16,9 @@ _ACTION_YML_PATH = os.path.join(
 )
 _STEP_START = re.compile(r'^    - name: (?P<name>.+)$', re.MULTILINE)
 _RESTORE_STEP = 'Restore gremlins cache'
+_USES_LINE = re.compile(r'^\s*(?:- )?uses:\s*(?P<reference>\S+)', re.MULTILINE)
+_FULL_COMMIT_SHA_REFERENCE = re.compile(r'^[^@\s]+@[0-9a-f]{40}$')
+_RELEASE_COMMENT = re.compile(r'#\s*(?P<release>v\d+\.\d+\.\d+)\s*$')
 
 
 def _read_steps_by_name() -> dict[str, str]:
@@ -34,6 +37,13 @@ def _step_names_in_order() -> list[str]:
     """Return the step names in action.yml in the order they run."""
     with open(_ACTION_YML_PATH, encoding='utf-8') as action_file:
         return [name.strip() for name in _STEP_START.findall(action_file.read())]
+
+
+def _unpinned_uses_references(workflow_text: str) -> list[str]:
+    """Return every remote ``uses:`` reference in the text that is not a full commit SHA."""
+    references = [match.group('reference') for match in _USES_LINE.finditer(workflow_text)]
+    remote_references = [reference for reference in references if not reference.startswith('./')]
+    return [reference for reference in remote_references if not _FULL_COMMIT_SHA_REFERENCE.match(reference)]
 
 
 def _step_field_value(step_text: str, field_name: str) -> str:
@@ -120,10 +130,50 @@ def step_runs_before(context: Context, later_step: str) -> None:
     )
 
 
-@then('it uses "{action}"')
+def _uses_reference(step_text: str) -> str:
+    """Return the ``action@ref`` token of a step's uses field, without any trailing comment."""
+    value = _step_field_value(step_text, 'uses')
+    return value.split()[0] if value else ''
+
+
+@then('it uses the action "{action}"')
 def step_uses(context: Context, action: str) -> None:
-    used = _step_field_value(context.step_text, 'uses')
-    assert used == action, f'{context.step_name!r} uses {used!r}, not {action!r}'
+    used_action = _uses_reference(context.step_text).partition('@')[0]
+    assert used_action == action, f'{context.step_name!r} uses {used_action!r}, not {action!r}'
+
+
+@then('its reference is pinned to a full commit SHA')
+def step_reference_pinned(context: Context) -> None:
+    reference = _uses_reference(context.step_text)
+    assert _FULL_COMMIT_SHA_REFERENCE.match(reference), (
+        f'{context.step_name!r} uses {reference!r}, which is not pinned to a full 40-character commit SHA'
+    )
+
+
+@then('its reference names a {major} release in a trailing comment')
+def step_reference_names_release(context: Context, major: str) -> None:
+    comment = _RELEASE_COMMENT.search(_step_field_value(context.step_text, 'uses'))
+    assert comment and comment.group('release').startswith(f'{major}.'), (
+        f'{context.step_name!r} has no trailing "# {major}.x.y" comment on its uses line'
+    )
+
+
+@then('no uses reference in action.yml is unpinned')
+def step_no_unpinned_references(context: Context) -> None:
+    with open(_ACTION_YML_PATH, encoding='utf-8') as action_file:
+        unpinned = _unpinned_uses_references(action_file.read())
+    assert not unpinned, f'action.yml has uses references not pinned to a full commit SHA: {unpinned}'
+
+
+@given('the workflow text "{text}"')
+def step_workflow_text(context: Context, text: str) -> None:
+    context.workflow_text = text
+
+
+@then('{count:d} unpinned uses reference is found')
+def step_unpinned_count(context: Context, count: int) -> None:
+    unpinned = _unpinned_uses_references(context.workflow_text)
+    assert len(unpinned) == count, f'expected {count} unpinned references in {context.workflow_text!r}, found {unpinned}'
 
 
 @then("its key is the restore step's cache-primary-key output")
