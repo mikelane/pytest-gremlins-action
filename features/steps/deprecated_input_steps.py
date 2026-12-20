@@ -11,6 +11,7 @@ from behave import then, when
 from behave.runner import Context
 
 _SCRIPT = SCRIPTS_DIR / 'warn-deprecated-inputs.sh'
+_ESCAPE_HELPER = SCRIPTS_DIR / 'escape-workflow-command-data.sh'
 _README = REPO_ROOT / 'README.md'
 _WARNING_PREFIX = '::warning::'
 
@@ -132,3 +133,17 @@ def step_readme_deprecated(context: Context) -> None:
     rows = [line for line in _README.read_text(encoding='utf-8').splitlines() if line.startswith('| `python-version`')]
     assert rows and 'deprecated' in rows[0].lower(), f'README python-version row {rows} does not say deprecated'
     assert 'removed in v2' in rows[0], f'README python-version row {rows} does not say it will be removed in v2'
+
+
+@when('the escaping helper runs under "{shell}" on text with a percent sign and a line break')
+def step_escape_under_shell(context: Context, shell: str) -> None:
+    completed = subprocess.run(
+        [shell, '-c', 'source "$1"; escape_workflow_command_data $\'a%b\\r\\nc\'', 'x', str(_ESCAPE_HELPER)],
+        capture_output=True, text=True, check=False,
+    )
+    context.escaped = completed.stdout
+
+
+@then('the escaped text is "{expected}"')
+def step_escaped_text(context: Context, expected: str) -> None:
+    assert context.escaped == expected, f'got {context.escaped!r}'

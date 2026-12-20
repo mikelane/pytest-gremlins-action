@@ -179,3 +179,10 @@ Feature: The action states one minimum pytest-gremlins version and fails clearly
     Given the command prefix is a missing program followed by a line that starts a workflow command
     When the installed version check runs
     Then no line of the log starts a workflow command other than error and warning
+
+  Scenario: With no command prefix the error does not blame an empty command-prefix
+    Given no command prefix is set and there is no python on PATH
+    When the installed version check runs
+    Then the installed version check exits with status 127
+    And the log has an error naming "python exited with status 127 (is python on PATH?)"
+    And no error line names an empty command-prefix

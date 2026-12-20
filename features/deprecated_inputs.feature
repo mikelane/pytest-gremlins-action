@@ -65,5 +65,9 @@ Feature: The deprecated python-version input warns only when a caller sets it
     Then the check succeeds
     And the log has a warning naming "3.1%251"
 
+  Scenario: The escaping helper escapes the same way under the bash 3.2 that macOS ships
+    When the escaping helper runs under "/bin/bash" on text with a percent sign and a line break
+    Then the escaped text is "a%25b%0D%0Ac"
+
   Scenario: The README lists the input as deprecated
     Then the README marks the python-version input as deprecated

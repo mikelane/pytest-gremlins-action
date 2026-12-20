@@ -34,8 +34,12 @@ set -e
 # prefix itself failed. That includes 1 and 2, which the checker also uses, and anything above 2, such as 127
 # when the tool or python is missing.
 if (( STATUS != 0 )) && ! grep -q '^::error::' "${OUTPUT_FILE}"; then
-  echo "::error::Could not check the installed pytest-gremlins version: the command-prefix \
-'$(escape_workflow_command_data "${COMMAND_PREFIX}")' followed by python exited with status ${STATUS} before the \
-check ran. Make sure that command exists in the environment this action runs in."
+  if [[ -n "${COMMAND_PREFIX}" ]]; then
+    MESSAGE="the command-prefix '$(escape_workflow_command_data "${COMMAND_PREFIX}")' followed by python exited \
+with status ${STATUS} before the check ran. Make sure that command exists in the environment this action runs in."
+  else
+    MESSAGE="python exited with status ${STATUS} (is python on PATH?) before the check ran."
+  fi
+  echo "::error::Could not check the installed pytest-gremlins version: ${MESSAGE}"
 fi
 exit "${STATUS}"

@@ -8,6 +8,7 @@ import functools
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ from behave import given, then, when
 from behave.runner import Context
 from packaging.version import Version
 
+_TOOLS_THE_SCRIPT_NEEDS = ('bash', 'tee', 'grep', 'mktemp', 'rm', 'dirname', 'cat')
 _REQUIREMENT_FILE = SCRIPTS_DIR / 'pytest-gremlins-requirement.sh'
 _CONTRACT_RELEASES_FILE = REPO_ROOT / 'features' / 'report_contract_releases.json'
 _DOCUMENTS_CITING_VERSIONS = ('README.md', 'CLAUDE.md', 'CONTRIBUTING.md')
@@ -386,9 +388,25 @@ def step_python_on_path_without_gremlins(context: Context) -> None:
     _put_python_on_path(context, _PYTHON_ON_PATH_WITHOUT_GREMLINS)
 
 
+@given('no command prefix is set and there is no python on PATH')
+def step_no_python_on_path(context: Context) -> None:
+    bin_dir = Path(context.tmpdir) / 'no-python-bin'
+    bin_dir.mkdir()
+    for tool in _TOOLS_THE_SCRIPT_NEEDS:
+        (bin_dir / tool).symlink_to(shutil.which(tool))
+    context.command_prefix = ''
+    context.only_path = str(bin_dir)
+
+
+@then('no error line names an empty command-prefix')
+def step_no_empty_prefix_error(context: Context) -> None:
+    blaming_empty_prefix = [line for line in _error_lines(context) if "command-prefix ''" in line]
+    assert not blaming_empty_prefix, blaming_empty_prefix
+
+
 @when('the installed version check runs')
 def step_run_version_check(context: Context) -> None:
-    path = subprocess_env()['PATH']
+    path = getattr(context, 'only_path', None) or subprocess_env()['PATH']
     python_bin_dir = getattr(context, 'python_bin_dir', None)
     env = subprocess_env(
         INPUT_COMMAND_PREFIX=context.command_prefix,
